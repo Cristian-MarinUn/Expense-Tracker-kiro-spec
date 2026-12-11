@@ -1,0 +1,16 @@
+{
+  // Comprobación de tipos de las pruebas de shared y server (tsc -b solo compila src).
+  // El cliente se añadirá cuando tenga pruebas (necesita la configuración de JSX y DOM).
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "types": ["node"],
+    "paths": {
+      "@expense-tracker/shared": ["./packages/shared/src/index.ts"]
+    }
+  },
+  "include": ["packages/shared/src", "packages/shared/test", "packages/server/src", "packages/server/test"]
+}

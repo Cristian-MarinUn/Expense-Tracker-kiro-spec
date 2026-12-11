@@ -28,12 +28,12 @@ Las pruebas usan Vitest (`vitest --run`), fast-check (mínimo 100 iteraciones po
     - `formatCents` produce exactamente dos decimales (`0` → `"0.00"`, `5` → `"0.05"`)
     - _Requirements: 1.1, 1.4, 1.5, 6.5_
 
-  - [ ]* 2.3 Escribir la prueba de propiedad del round-trip céntimos ↔ string
+  - [x]* 2.3 Escribir la prueba de propiedad del round-trip céntimos ↔ string
     - Archivo `packages/shared/test/money-roundtrip.property.test.ts`
     - **Property 5: Round-trip de conversión céntimos ↔ string decimal**
     - **Validates: Requirements 6.5, 1.1**
 
-  - [ ]* 2.4 Escribir pruebas unitarias de `money.ts` y del catálogo de errores
+  - [x]* 2.4 Escribir pruebas unitarias de `money.ts` y del catálogo de errores
     - Casos `"0.01"`, `"999999999.99"`, `"1000000000.00"`, `"1.234"`, `"0"`, `"-5"`, `"abc"`
     - Prueba de instantánea de los mensajes en español de `errors.ts` y de la prioridad HTTP
     - _Requirements: 1.4, 1.5, 6.5_
@@ -44,12 +44,12 @@ Las pruebas usan Vitest (`vitest --run`), fast-check (mínimo 100 iteraciones po
     - Interfaz `Clock { today(): string }`
     - _Requirements: 1.6, 6.1, 6.6_
 
-  - [ ]* 2.6 Escribir la prueba de propiedad de resolución de periodos
+  - [x]* 2.6 Escribir la prueba de propiedad de resolución de periodos
     - Archivo `packages/shared/test/period.property.test.ts`
     - **Property 17: Resolución de periodos**
     - **Validates: Requirements 6.1**
 
-  - [ ]* 2.7 Escribir pruebas unitarias de `resolvePeriod`
+  - [x]* 2.7 Escribir pruebas unitarias de `resolvePeriod`
     - Semana que cruza el cambio de año (2024-12-30 a 2025-01-05), febrero bisiesto y no bisiesto, `custom` con `dateFrom == dateTo`
     - _Requirements: 6.1, 6.6_
 
@@ -57,7 +57,7 @@ Las pruebas usan Vitest (`vitest --run`), fast-check (mínimo 100 iteraciones po
     - `normalizeForSearch` (NFD, eliminación de `\p{M}`, minúsculas) y `matchesSearch`
     - _Requirements: 5.5_
 
-  - [ ]* 2.9 Escribir la prueba de propiedad de búsqueda insensible a mayúsculas y acentos
+  - [x]* 2.9 Escribir la prueba de propiedad de búsqueda insensible a mayúsculas y acentos
     - Archivo `packages/shared/test/normalize.property.test.ts`
     - **Property 13: Búsqueda insensible a mayúsculas y acentos**
     - **Validates: Requirements 5.5**
@@ -69,12 +69,12 @@ Las pruebas usan Vitest (`vitest --run`), fast-check (mínimo 100 iteraciones po
     - `validateExpenseFilter` (rango `dateFrom <= dateTo`, búsqueda de 1–100 caracteres)
     - _Requirements: 1.4, 1.5, 1.6, 1.8, 1.9, 2.1, 2.4, 4.2, 5.4, 5.5, 7.1, 7.5_
 
-  - [ ]* 2.11 Escribir la prueba de propiedad de validación de fechas de calendario
+  - [x]* 2.11 Escribir la prueba de propiedad de validación de fechas de calendario
     - Archivo `packages/shared/test/date-validation.property.test.ts`
     - **Property 6: Validación de fechas de calendario**
     - **Validates: Requirements 1.6, 2.1**
 
-- [ ] 3. Checkpoint - Paquete shared
+- [x] 3. Checkpoint - Paquete shared
   - Ensure all tests pass, ask the user if questions arise.
 
 - [x] 4. Capa de persistencia (Data_Store)
@@ -115,32 +115,32 @@ Las pruebas usan Vitest (`vitest --run`), fast-check (mínimo 100 iteraciones po
     - `classifyBudget(spent, limit)` con `BigInt`: `exceeded` con `amountOver`, `warning` en 80 %–<100 %, `percentConsumed` truncado
     - _Requirements: 5.1, 5.2, 5.3, 5.5, 5.6, 6.1, 6.2, 6.3, 6.4, 7.3, 7.4_
 
-  - [ ]* 5.2 Escribir la prueba de propiedad del orden del listado
+  - [x]* 5.2 Escribir la prueba de propiedad del orden del listado
     - Archivo `packages/server/test/domain/list-order.property.test.ts`
     - **Property 11: Orden del listado**
     - **Validates: Requirements 5.1**
 
-  - [ ]* 5.3 Escribir la prueba de propiedad de filtros combinados
+  - [x]* 5.3 Escribir la prueba de propiedad de filtros combinados
     - Archivo `packages/server/test/domain/filters.property.test.ts`
     - **Property 12: Los filtros combinados equivalen a la intersección de los filtros individuales**
     - **Validates: Requirements 5.2, 5.3, 5.6**
 
-  - [ ]* 5.4 Escribir la prueba de propiedad de subtotales y total
+  - [x]* 5.4 Escribir la prueba de propiedad de subtotales y total
     - Archivo `packages/server/test/domain/summary-sum.property.test.ts`
     - **Property 15: La suma de los subtotales por categoría es igual al total del periodo**
     - **Validates: Requirements 6.1, 6.2, 6.3**
 
-  - [ ]* 5.5 Escribir la prueba de propiedad del periodo sin gastos
+  - [x]* 5.5 Escribir la prueba de propiedad del periodo sin gastos
     - Archivo `packages/server/test/domain/summary-empty.property.test.ts`
     - **Property 16: El total de un periodo sin gastos es cero**
     - **Validates: Requirements 6.4**
 
-  - [ ]* 5.6 Escribir la prueba de propiedad de clasificación de alertas
+  - [x]* 5.6 Escribir la prueba de propiedad de clasificación de alertas
     - Archivo `packages/server/test/domain/classify-budget.property.test.ts`, con generadores que incluyen los valores frontera exactos
     - **Property 18: Clasificación de alertas exactamente en 80% y 100%**
     - **Validates: Requirements 7.3, 7.4**
 
-  - [ ]* 5.7 Escribir pruebas unitarias de `classifyBudget`
+  - [x]* 5.7 Escribir pruebas unitarias de `classifyBudget`
     - Valores exactos 80 %, 79,99 %, 100 % y 99,99 % del límite; `amountOver = 0` cuando `spent == limit`
     - _Requirements: 7.3, 7.4_
 

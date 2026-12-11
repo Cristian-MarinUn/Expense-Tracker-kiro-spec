@@ -13,7 +13,7 @@
     "dev": "concurrently -k -n server,client -c blue,green \"npm run dev -w @expense-tracker/server\" \"npm run dev -w @expense-tracker/client\"",
     "start": "npm run build && npm run start -w @expense-tracker/server",
     "test": "vitest --run",
-    "lint": "eslint . && tsc -b"
+    "lint": "eslint . && tsc -b && tsc -p tsconfig.test.json"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",
@@ -22,6 +22,9 @@
     "fast-check": "^4.1.1",
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.18.0",
-    "vitest": "^3.2.4"
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": "^22.12.0 || >=24.0.0"
   }
 }

@@ -13,7 +13,7 @@
     "dev": "concurrently -k -n server,client -c blue,green \"npm run dev -w @expense-tracker/server\" \"npm run dev -w @expense-tracker/client\"",
     "start": "npm run build && npm run start -w @expense-tracker/server",
     "test": "vitest --run",
-    "lint": "eslint . && tsc -b && tsc -p tsconfig.test.json"
+    "lint": "eslint . && tsc -b && tsc -p tsconfig.test.json && tsc -p packages/client/tsconfig.test.json"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

@@ -1,6 +1,6 @@
 {
   // Comprobación de tipos de las pruebas de shared y server (tsc -b solo compila src).
-  // El cliente se añadirá cuando tenga pruebas (necesita la configuración de JSX y DOM).
+  // Las pruebas del cliente usan su propio packages/client/tsconfig.test.json (JSX y DOM).
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,

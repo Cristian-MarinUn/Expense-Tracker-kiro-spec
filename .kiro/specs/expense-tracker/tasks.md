@@ -100,7 +100,7 @@ Las pruebas usan Vitest (`vitest --run`), fast-check (mínimo 100 iteraciones po
     - Archivo corrupto o excepción → renombrar a `expenses.db.corrupt-TIMESTAMP`, crear BD nueva con semilla y devolver `dataLoadError = DATA_LOAD_FAILED`
     - _Requirements: 4.7, 8.1, 8.2, 8.5_
 
-  - [ ]* 4.5 Escribir pruebas de integración de persistencia y arranque
+  - [x]* 4.5 Escribir pruebas de integración de persistencia y arranque
     - Persistencia tras reinicio con archivo temporal para Expenses, Categories y Budgets
     - Primer arranque: colecciones vacías más la categoría `General`
     - Bytes aleatorios, esquema desconocido o `user_version` no reconocido → archivo renombrado y `DATA_LOAD_FAILED`
@@ -153,32 +153,32 @@ Las pruebas usan Vitest (`vitest --run`), fast-check (mínimo 100 iteraciones po
     - Recibe `Clock` y `TransactionRunner` por inyección
     - _Requirements: 1.1, 1.2, 1.3, 1.7, 1.9, 2.1, 2.2, 2.3, 2.4, 2.5, 3.2, 3.4, 3.5, 3.6, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6_
 
-  - [ ]* 6.2 Escribir la prueba de propiedad de crear y leer
+  - [x]* 6.2 Escribir la prueba de propiedad de crear y leer
     - Archivo `packages/server/test/domain/expense-create.property.test.ts`
     - **Property 1: Round-trip crear y leer un gasto**
     - **Validates: Requirements 1.1, 1.2, 1.9**
 
-  - [ ]* 6.3 Escribir la prueba de propiedad de editar y leer
+  - [x]* 6.3 Escribir la prueba de propiedad de editar y leer
     - Archivo `packages/server/test/domain/expense-update.property.test.ts`
     - **Property 2: Round-trip editar y leer un gasto**
     - **Validates: Requirements 2.1, 2.2**
 
-  - [ ]* 6.4 Escribir la prueba de propiedad de entradas inválidas
+  - [x]* 6.4 Escribir la prueba de propiedad de entradas inválidas
     - Archivo `packages/server/test/domain/expense-invalid.property.test.ts`, comparando con un oráculo de validación independiente
     - **Property 3: Una entrada inválida se rechaza con todas sus reglas incumplidas y no modifica el estado**
     - **Validates: Requirements 1.4, 1.5, 1.6, 1.7, 1.8, 2.4, 2.5**
 
-  - [ ]* 6.5 Escribir la prueba de propiedad de identificadores inexistentes
+  - [x]* 6.5 Escribir la prueba de propiedad de identificadores inexistentes
     - Archivo `packages/server/test/domain/expense-not-found.property.test.ts`
     - **Property 7: Las operaciones sobre identificadores inexistentes no modifican el estado**
     - **Validates: Requirements 2.3, 3.5**
 
-  - [ ]* 6.6 Escribir la prueba de propiedad de eliminar y leer
+  - [x]* 6.6 Escribir la prueba de propiedad de eliminar y leer
     - Archivo `packages/server/test/domain/expense-delete.property.test.ts`
     - **Property 8: Eliminar y luego leer devuelve no encontrado**
     - **Validates: Requirements 3.2, 3.4**
 
-  - [ ]* 6.7 Escribir pruebas unitarias de ExpenseService
+  - [x]* 6.7 Escribir pruebas unitarias de ExpenseService
     - Creación sin descripción → `""`; edición con varios errores devuelve todos los códigos
     - _Requirements: 1.9, 2.4_
 
@@ -189,12 +189,12 @@ Las pruebas usan Vitest (`vitest --run`), fast-check (mínimo 100 iteraciones po
     - `list`
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8_
 
-  - [ ]* 7.2 Escribir la prueba de propiedad de eliminación de categorías
+  - [x]* 7.2 Escribir la prueba de propiedad de eliminación de categorías
     - Archivo `packages/server/test/domain/category-delete.property.test.ts`
     - **Property 9: Una categoría con gastos o presupuestos no se elimina; una sin ninguno se elimina y deja de poder usarse**
     - **Validates: Requirements 4.5, 4.6, 4.8**
 
-  - [ ]* 7.3 Escribir la prueba de propiedad de creación de categorías
+  - [x]* 7.3 Escribir la prueba de propiedad de creación de categorías
     - Archivo `packages/server/test/domain/category-create.property.test.ts`
     - **Property 10: Creación de categorías: longitud válida y unicidad sin distinguir mayúsculas**
     - **Validates: Requirements 4.1, 4.2, 4.4**
@@ -210,27 +210,27 @@ Las pruebas usan Vitest (`vitest --run`), fast-check (mínimo 100 iteraciones po
     - `evaluateAlerts(period)`: Budgets cuyo Period se solapa, `spent` por Category en el Period del Budget y `classifyBudget`
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6_
 
-  - [ ]* 8.3 Escribir la prueba de propiedad de rangos invertidos
+  - [x]* 8.3 Escribir la prueba de propiedad de rangos invertidos
     - Archivo `packages/server/test/domain/invalid-range.property.test.ts`, contra `ExpenseService.list` y `SummaryService`
     - **Property 14: Los rangos de fechas invertidos se rechazan**
     - **Validates: Requirements 5.4, 6.6**
 
-  - [ ]* 8.4 Escribir la prueba de propiedad de creación de presupuestos y duplicados
+  - [x]* 8.4 Escribir la prueba de propiedad de creación de presupuestos y duplicados
     - Archivo `packages/server/test/domain/budget-create.property.test.ts`
     - **Property 19: Creación de presupuestos y rechazo de duplicados**
     - **Validates: Requirements 7.1, 7.6**
 
-  - [ ]* 8.5 Escribir la prueba de propiedad de validación de montos y límites
+  - [x]* 8.5 Escribir la prueba de propiedad de validación de montos y límites
     - Archivo `packages/server/test/domain/amount-validation.property.test.ts`, cubriendo `parseAmount` y el límite de Budget en `BudgetService`
     - **Property 4: Validación del rango y formato de montos**
     - **Validates: Requirements 1.4, 1.5, 7.5**
 
-  - [ ]* 8.6 Escribir la prueba de propiedad de fallos de persistencia
+  - [x]* 8.6 Escribir la prueba de propiedad de fallos de persistencia
     - Archivo `packages/server/test/domain/persistence-failure.property.test.ts`, usando `FailingRepository` sobre los servicios de Expense, Category y Budget
     - **Property 20: Un fallo de persistencia conserva el estado previo**
     - **Validates: Requirements 1.3, 3.6, 8.4**
 
-- [ ] 9. Checkpoint - Persistencia y dominio
+- [x] 9. Checkpoint - Persistencia y dominio
   - Ensure all tests pass, ask the user if questions arise.
 
 - [x] 10. API REST con Express
@@ -263,25 +263,25 @@ Las pruebas usan Vitest (`vitest --run`), fast-check (mínimo 100 iteraciones po
     - `packages/server/src/index.ts`: ejecutar `bootstrap`, construir repositorios SQLite, `Clock` del sistema y servicios, y arrancar el servidor HTTP
     - _Requirements: 4.7, 8.1, 8.2, 8.5_
 
-  - [ ]* 10.7 Escribir pruebas de integración de los endpoints de gastos
+  - [x]* 10.7 Escribir pruebas de integración de los endpoints de gastos
     - Supertest con BD `:memory:` nueva por prueba: 201 con `id`, 400 por cada regla, 404, 204, orden y filtros, `[]` sin coincidencias, montos como string
     - _Requirements: 1.1, 1.2, 1.4, 1.5, 1.6, 1.7, 1.8, 2.1, 2.3, 2.4, 3.4, 3.5, 5.1, 5.4, 5.6, 5.7_
 
-  - [ ]* 10.8 Escribir pruebas de integración de los endpoints de categorías
+  - [x]* 10.8 Escribir pruebas de integración de los endpoints de categorías
     - Creación, duplicado sin distinguir mayúsculas (409), nombre inválido (400), borrado con gastos (409), categoría sembrada en `GET`
     - _Requirements: 4.1, 4.2, 4.4, 4.5, 4.6, 4.7_
 
-  - [ ]* 10.9 Escribir pruebas de integración de resúmenes y presupuestos
+  - [x]* 10.9 Escribir pruebas de integración de resúmenes y presupuestos
     - Total `"0.00"` sin gastos, desglose por categoría, rango invertido (400), creación y duplicado de Budget, alertas `warning` y `exceeded`, `budgetsEnabled = false` → `404 BUDGETS_DISABLED`
     - _Requirements: 6.1, 6.2, 6.4, 6.6, 7.1, 7.3, 7.4, 7.5, 7.6_
 
-  - [ ]* 10.10 Escribir pruebas de integración de transacciones, estado y tiempos
+  - [x]* 10.10 Escribir pruebas de integración de transacciones, estado y tiempos
     - Fallo simulado de SQLite tras la primera escritura → `500` y rollback
     - `GET /api/status` con `DATA_LOAD_FAILED` tras arrancar con un archivo corrupto
     - Respuesta de guardado y eliminación en ≤ 2 s
     - _Requirements: 1.3, 3.2, 3.6, 7.2, 8.3, 8.4, 8.5_
 
-- [ ] 11. Checkpoint - API REST
+- [x] 11. Checkpoint - API REST
   - Ensure all tests pass, ask the user if questions arise.
 
 - [x] 12. Frontend React
@@ -352,7 +352,7 @@ Las pruebas usan Vitest (`vitest --run`), fast-check (mínimo 100 iteraciones po
     - Aviso de `DATA_LOAD_FAILED`; vista de presupuestos oculta con `budgetsEnabled = false`
     - _Requirements: 8.5, 7.1_
 
-  - [ ]* 13.3 Escribir una prueba de integración del flujo completo en el servidor
+  - [x]* 13.3 Escribir una prueba de integración del flujo completo en el servidor
     - Supertest: crear Category, crear Expenses, consultar listado filtrado, resumen y alertas de un Budget, editar y eliminar, y verificar los resultados tras reabrir la BD
     - _Requirements: 1.2, 2.2, 3.4, 5.6, 6.2, 7.4, 8.1_
 

@@ -107,4 +107,4 @@ Los resúmenes y las alertas aceptan `periodType`, `referenceDate`, `dateFrom` y
 
 ## Estado del proyecto
 
-Proyecto en desarrollo (versión 0.1.0). La API, la lógica de dominio y la interfaz de gastos, categorías, resúmenes y presupuestos están implementadas. Las pruebas automatizadas están pendientes: los scripts de prueba y las dependencias (Vitest, fast-check, Supertest, Testing Library) están configurados, pero los directorios `test/` aún no contienen pruebas. La sección Ingresos no está implementada. El repositorio no incluye todavía un archivo de licencia.
+Proyecto en desarrollo (versión 0.1.0). La API, la lógica de dominio y la interfaz de gastos, categorías, resúmenes y presupuestos están implementadas. Los paquetes `shared` y `server` tienen pruebas unitarias, de propiedades (fast-check) y de integración de la API (Supertest sobre SQLite), que se ejecutan en GitHub Actions; las pruebas de componentes del cliente están pendientes. La sección Ingresos no está implementada. El repositorio no incluye todavía un archivo de licencia.

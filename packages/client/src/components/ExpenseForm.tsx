@@ -173,7 +173,7 @@ export function ExpenseForm({ expense, onSaved, onCancel }: ExpenseFormProps) {
       </div>
 
       <div className="sm:col-span-2">
-        <label htmlFor="expense-categoryId" className={LABEL_CLASS}>Categoría</label>
+        <label htmlFor="expense-categoryId" className={LABEL_CLASS}>CategorÃ­a</label>
         <Select
           id="expense-categoryId"
           value={categoryId}
@@ -181,7 +181,7 @@ export function ExpenseForm({ expense, onSaved, onCancel }: ExpenseFormProps) {
           onBlur={() => setTouched((t) => ({ ...t, categoryId: true }))}
           {...ariaProps('categoryId')}
         >
-          <option value="">Seleccione una categoría</option>
+          <option value="">Seleccione una categorÃ­a</option>
           {categoryList.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
@@ -192,7 +192,7 @@ export function ExpenseForm({ expense, onSaved, onCancel }: ExpenseFormProps) {
       </div>
 
       <div className="sm:col-span-2">
-        <label htmlFor="expense-description" className={LABEL_CLASS}>Descripción (opcional)</label>
+        <label htmlFor="expense-description" className={LABEL_CLASS}>DescripciÃ³n (opcional)</label>
         <Textarea
           id="expense-description"
           value={description}
@@ -213,7 +213,7 @@ export function ExpenseForm({ expense, onSaved, onCancel }: ExpenseFormProps) {
 
       <div className="flex flex-wrap gap-2 sm:col-span-2">
         <Button type="submit" variant="primary" disabled={saving}>
-          {saving ? 'Guardando…' : isEdit ? 'Guardar cambios' : 'Agregar gasto'}
+          {saving ? 'Guardandoâ€¦' : isEdit ? 'Guardar cambios' : 'Agregar gasto'}
         </Button>
         {onCancel && (
           <Button variant="secondary" onClick={onCancel} disabled={saving}>

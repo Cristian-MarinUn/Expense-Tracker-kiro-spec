@@ -98,7 +98,7 @@ export function ExpenseListView() {
         className="mb-4 grid gap-3 rounded-lg bg-slate-50 p-4 ring-1 ring-slate-200 sm:grid-cols-2 lg:grid-cols-4"
       >
         <div>
-          <label htmlFor={ids.cat} className={LABEL_CLASS}>Categoría</label>
+          <label htmlFor={ids.cat} className={LABEL_CLASS}>CategorÃ­a</label>
           <Select id={ids.cat} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
             <option value="">Todas</option>
             {(categories.data ?? []).map((c) => (
@@ -127,7 +127,7 @@ export function ExpenseListView() {
           />
         </div>
         <div>
-          <label htmlFor={ids.search} className={LABEL_CLASS}>Buscar en la descripción</label>
+          <label htmlFor={ids.search} className={LABEL_CLASS}>Buscar en la descripciÃ³n</label>
           <Input
             id={ids.search}
             type="search"
@@ -148,10 +148,10 @@ export function ExpenseListView() {
 
       <div aria-busy={query.isFetching} className="aria-busy:opacity-70">
         {query.isPending && !query.data && lastList.length === 0 ? (
-          <p role="status" className={EMPTY_CLASS}>Cargando gastos…</p>
+          <p role="status" className={EMPTY_CLASS}>Cargando gastosâ€¦</p>
         ) : list.length === 0 ? (
           <p role="status" className={EMPTY_CLASS}>
-            {hasCriteria ? NO_MATCHES_MESSAGE : 'Aún no hay gastos registrados.'}
+            {hasCriteria ? NO_MATCHES_MESSAGE : 'AÃºn no hay gastos registrados.'}
           </p>
         ) : (
           <div className="overflow-x-auto rounded-lg ring-1 ring-slate-200">
@@ -160,8 +160,8 @@ export function ExpenseListView() {
               <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
                 <tr>
                   <th scope="col" className="px-4 py-3">Fecha</th>
-                  <th scope="col" className="px-4 py-3">Categoría</th>
-                  <th scope="col" className="px-4 py-3">Descripción</th>
+                  <th scope="col" className="px-4 py-3">CategorÃ­a</th>
+                  <th scope="col" className="px-4 py-3">DescripciÃ³n</th>
                   <th scope="col" className="px-4 py-3 text-right">Monto</th>
                   <th scope="col" className="px-4 py-3 text-right">Acciones</th>
                 </tr>

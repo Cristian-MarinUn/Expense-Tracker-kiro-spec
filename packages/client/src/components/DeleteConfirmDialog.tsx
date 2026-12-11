@@ -93,17 +93,17 @@ export function DeleteConfirmDialog({
         ) : (
           <>
             <p id={descId} className="mb-4 text-sm text-slate-600">
-              ¿Desea eliminar este gasto? Esta acción no se puede deshacer.
+              Â¿Desea eliminar este gasto? Esta acciÃ³n no se puede deshacer.
             </p>
             <dl className="mb-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-md bg-slate-50 p-3 text-sm">
               <dt className="font-medium text-slate-600">Monto</dt>
               <dd className="m-0 font-semibold tabular-nums">{formatCents(expense.amount)}</dd>
-              <dt className="font-medium text-slate-600">Categoría</dt>
+              <dt className="font-medium text-slate-600">CategorÃ­a</dt>
               <dd className="m-0">{categoryName}</dd>
               <dt className="font-medium text-slate-600">Fecha</dt>
               <dd className="m-0">{expense.date}</dd>
-              <dt className="font-medium text-slate-600">Descripción</dt>
-              <dd className="m-0">{expense.description === '' ? '—' : expense.description}</dd>
+              <dt className="font-medium text-slate-600">DescripciÃ³n</dt>
+              <dd className="m-0">{expense.description === '' ? 'â€”' : expense.description}</dd>
             </dl>
           </>
         )}
@@ -127,7 +127,7 @@ export function DeleteConfirmDialog({
                 Cancelar
               </Button>
               <Button variant="danger" onClick={() => mutation.mutate(expense.id)} disabled={pending}>
-                {pending ? 'Eliminando…' : 'Eliminar'}
+                {pending ? 'Eliminandoâ€¦' : 'Eliminar'}
               </Button>
             </>
           )}

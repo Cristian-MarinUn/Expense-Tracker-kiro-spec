@@ -39,7 +39,7 @@ function SummaryResults({ period }: { period: PeriodQuery }): ReactElement {
 
   const error = total.error ?? byCategory.error;
   if (error) {
-    // Req 6.6: ante un error (p. ej. rango inválido) no se muestran totales.
+    // Req 6.6: ante un error (p. ej. rango invÃ¡lido) no se muestran totales.
     return (
       <div
         role="alert"
@@ -55,7 +55,7 @@ function SummaryResults({ period }: { period: PeriodQuery }): ReactElement {
   if (!total.isSuccess || !byCategory.isSuccess) {
     return (
       <p role="status" className={EMPTY_CLASS}>
-        Cargando resumen…
+        Cargando resumenâ€¦
       </p>
     );
   }
@@ -71,11 +71,11 @@ function SummaryResults({ period }: { period: PeriodQuery }): ReactElement {
         </strong>
       </p>
       <div>
-        <h3 className={SECTION_TITLE_CLASS}>Desglose por categoría</h3>
+        <h3 className={SECTION_TITLE_CLASS}>Desglose por categorÃ­a</h3>
         {byCategory.data.length === 0 ? (
           <p className={EMPTY_CLASS}>No hay gastos en el periodo seleccionado.</p>
         ) : (
-          <ul aria-label="Desglose por categoría" className="m-0 list-none space-y-3 p-0">
+          <ul aria-label="Desglose por categorÃ­a" className="m-0 list-none space-y-3 p-0">
             {byCategory.data.map((item) => (
               <li key={item.categoryId}>
                 <div className="flex items-baseline justify-between gap-3 text-sm">

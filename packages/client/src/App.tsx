@@ -120,7 +120,7 @@ export function App() {
 
       <div className="space-y-3 empty:hidden">
         {status.isPending && (
-          <p className={`${noticeBase} border-slate-200 bg-white text-slate-600`}>Cargando�</p>
+          <p className={`${noticeBase} border-slate-200 bg-white text-slate-600`}>Cargando…</p>
         )}
         {status.isError && (
           <p role="alert" className={noticeError}>

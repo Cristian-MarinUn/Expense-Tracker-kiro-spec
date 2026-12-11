@@ -238,7 +238,7 @@ export function BudgetManagerView() {
         </h3>
 
         <div>
-          <label htmlFor="budget-limit" className={LABEL_CLASS}>Límite</label>
+          <label htmlFor="budget-limit" className={LABEL_CLASS}>LÃ­mite</label>
           <Input
             id="budget-limit"
             type="text"
@@ -260,7 +260,7 @@ export function BudgetManagerView() {
         </div>
 
         <div>
-          <label htmlFor="budget-category" className={LABEL_CLASS}>Categoría</label>
+          <label htmlFor="budget-category" className={LABEL_CLASS}>CategorÃ­a</label>
           <Select
             id="budget-category"
             value={selectedCategory}
@@ -346,7 +346,7 @@ export function BudgetManagerView() {
           </Button>
           {editingId !== null && (
             <Button variant="secondary" onClick={resetForm}>
-              Cancelar edición
+              Cancelar ediciÃ³n
             </Button>
           )}
         </div>
@@ -359,7 +359,7 @@ export function BudgetManagerView() {
       )}
 
       <h3 id="budget-list-heading" className={`${SECTION_TITLE_CLASS} mt-6`}>Presupuestos definidos</h3>
-      {budgets.isPending && <p role="status" className="text-sm text-slate-500">Cargando presupuestos…</p>}
+      {budgets.isPending && <p role="status" className="text-sm text-slate-500">Cargando presupuestosâ€¦</p>}
       {budgets.isError && (
         <p role="alert" className={errorBox}>{apiErrorMessages(budgets.error).join(' ')}</p>
       )}
@@ -433,7 +433,7 @@ export function BudgetManagerView() {
             ))}
           </Select>
         </div>
-        {alerts.isPending && <p role="status" className="text-sm text-slate-500">Cargando alertas…</p>}
+        {alerts.isPending && <p role="status" className="text-sm text-slate-500">Cargando alertasâ€¦</p>}
         {alerts.isError && (
           <p role="alert" className={errorBox}>{apiErrorMessages(alerts.error).join(' ')}</p>
         )}

@@ -46,3 +46,7 @@ logs/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Configuración local de Claude Code (agentes y skills instalados) y bloqueo de skills
+.claude/
+skills-lock.json

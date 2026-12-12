@@ -1,0 +1,34 @@
+# Expense Tracker
+
+Monorepo npm workspaces: `packages/shared` (validación, dinero, periodos, errores), `packages/server` (Express 5 + better-sqlite3) y `packages/client` (React 19 + React Query + Vite + Tailwind). Specs en `.kiro/specs/expense-tracker/` (requirements, design, tasks). Idioma del código, commits y documentación: español.
+
+## Comandos
+- `npm test`: Vitest en los tres paquetes (`--project shared|server|client` para uno solo).
+- `npm run lint`: ESLint, `tsc -b` y comprobación de tipos de las pruebas (`tsconfig.test.json` y `packages/client/tsconfig.test.json`).
+- `npm run dev`: servidor (puerto 3000) y cliente Vite con proxy `/api`.
+- CI: `.github/workflows/ci.yml` (Node 22 y 24 + `npm audit --audit-level=high`) en `main`, `mejoras/**`, PR y a mano.
+
+## Reglas de trabajo
+- Trabajar en ramas `mejoras/...`. No hacer push sin preguntar.
+- Archivos fuente siempre en UTF-8: `packages/shared/test/source-encoding.test.ts` falla si no.
+- La carpeta `Claude-Brain-dev/` de la raíz es una copia sin seguimiento de la bóveda de Obsidian del usuario: no commitearla.
+
+## Pruebas
+- `shared/test`: unitarias y de propiedades (fast-check).
+- `server/test/domain`: servicios sobre el almacén en memoria (`test/helpers/services.ts`, reloj fijo 2025-06-15).
+- `server/test/persistence`: SQLite en archivos temporales.
+- `server/test/http`: Supertest sobre SQLite (`test/helpers/app.ts`).
+- `client/test`: Testing Library con `fetch` simulado (`mockApi` en `test/helpers.tsx`), fecha fija y `flush()` antes de comprobar que algo no llamó a la API.
+
+## Estado (2026-12-11)
+Plan: 1) vitest 5, CI y pruebas de shared y del dominio puro; 2) pruebas de servicios y API; 3) pruebas del frontend; 4) mejoras de producto.
+
+- Pasos 1, 2 y 3 hechos y con push, en ramas apiladas: `mejoras/paso-1-vitest-ci-pruebas-base`, `mejoras/paso-2-pruebas-servicios-api` y `mejoras/paso-3-pruebas-frontend` (contiene todo). PR a `main` aún sin abrir. 350 pruebas en verde; ninguna tarea pendiente en tasks.md; `npm audit` sin vulnerabilidades.
+- En el paso 3 se corrigió un bug real: seis componentes del cliente mezclaban UTF-8 y Windows-1252 y la interfaz mostraba "Categor�a".
+
+## Paso 4 (pendiente): mejoras de producto
+- JSON malformado: hoy se trata como `{}` y devuelve 400 con los errores de todos los campos obligatorios (`jsonBody` en `server/src/http/app.ts`). Se quiere un 400 "JSON inválido".
+- Un `amount` negativo no se reporta si falta otro campo: `parseExpenseBody` (`server/src/http/dto.ts`) devuelve solo los errores de tipo antes de validar las reglas. Decidir si acumular ambos.
+- Las pruebas que fijan ese comportamiento actual están en `server/test/http/expenses.api.test.ts` y habrá que actualizarlas.
+- La sección Ingresos es solo un marcador en `client/src/App.tsx`.
+- Falta recarga automática del servidor en desarrollo (`npm run dev` del server compila una vez) y un archivo de licencia.

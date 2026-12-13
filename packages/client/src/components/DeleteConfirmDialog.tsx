@@ -40,7 +40,8 @@ export function DeleteConfirmDialog({
     previousFocus.current = document.activeElement;
     cancelRef.current?.focus();
     return () => {
-      if (previousFocus.current instanceof HTMLElement) previousFocus.current.focus();
+      // La fila que lo abrió puede haber desaparecido tras borrar: entonces no hay a dónde devolver el foco.
+      if (previousFocus.current instanceof HTMLElement && previousFocus.current.isConnected) previousFocus.current.focus();
     };
   }, []);
 
@@ -82,7 +83,7 @@ export function DeleteConfirmDialog({
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        aria-describedby={descId}
+        aria-describedby={done ? undefined : descId}
         onKeyDown={handleKeyDown}
         className="w-full max-w-md rounded-xl bg-slate-900 p-6 shadow-xl ring-1 ring-slate-700"
       >

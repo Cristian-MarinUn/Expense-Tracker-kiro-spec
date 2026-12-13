@@ -2,7 +2,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { App } from '../src/App.js';
-import { SEED, domainErrors, flush, mockApi, renderWithClient, type Handler } from './helpers.js';
+import { SEED, domainErrors, flush, mockApi, renderWithClient, type Handler, openExpensesList } from './helpers.js';
 
 /** Escribe en un campo por su etiqueta. */
 const fill = (label: string, value: string) => {
@@ -54,7 +54,7 @@ describe('acceso', () => {
     mockApi(loggedInRoutes());
     renderWithClient(<App />);
     expect(await screen.findByText('ana@example.com')).toBeTruthy();
-    expect(await screen.findByText('Aún no hay gastos registrados.')).toBeTruthy();
+    expect(await openExpensesList()).toBeTruthy();
   });
 
   it('un fallo de red en /api/me muestra el error, no la pantalla de acceso', async () => {
@@ -80,7 +80,7 @@ describe('acceso', () => {
     fill('Correo electrónico', 'ana@example.com');
     fill('Contraseña', 'una-clave-larga');
     fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
-    expect(await screen.findByText('Aún no hay gastos registrados.')).toBeTruthy();
+    expect(await openExpensesList()).toBeTruthy();
     expect(api.callsTo('POST', '/api/auth/login')[0]?.body).toEqual({ email: 'ana@example.com', password: 'una-clave-larga' });
   });
 
@@ -141,7 +141,7 @@ describe('sesión', () => {
   it('Salir llama a logout, vuelve al acceso y descarta los datos en caché', async () => {
     const api = mockApi(loggedInRoutes({ 'POST /api/auth/logout': () => ({ status: 204 }) }));
     const { queryClient } = renderWithClient(<App />);
-    await screen.findByText('Aún no hay gastos registrados.');
+    await openExpensesList();
     queryClient.setQueryData(['expenses', 'list', {}], { pages: [{ items: [fakeExpense('privado')], nextCursor: null }], pageParams: [undefined] });
     fireEvent.click(screen.getByRole('button', { name: 'Salir' }));
     expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeTruthy();
@@ -158,7 +158,7 @@ describe('sesión', () => {
       }),
     );
     const { queryClient } = renderWithClient(<App />);
-    await screen.findByText('Aún no hay gastos registrados.');
+    await openExpensesList();
     expired = true;
     await queryClient.invalidateQueries({ queryKey: ['expenses'] });
     expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeTruthy();
@@ -183,6 +183,6 @@ describe('sesión', () => {
     fill('Contraseña', 'otra-clave-larga');
     fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
     expect(await screen.findByText('bea@example.com')).toBeTruthy();
-    expect(JSON.stringify(queryClient.getQueryData(['expenses', 'list', {}]))).not.toContain('ajeno');
+    expect(JSON.stringify(queryClient.getQueryData(['expenses', 'list', {}]) ?? null)).not.toContain('ajeno');
   });
 });

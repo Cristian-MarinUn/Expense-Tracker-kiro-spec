@@ -1,5 +1,6 @@
 // Formulario de alta/edición de gasto con validación en vivo (Req 1, 2).
-import { useMemo, useState, type FormEvent } from 'react';
+import { motion } from 'motion/react';
+import { useId, useMemo, useState, type FormEvent } from 'react';
 import {
   ErrorCode,
   formatCents,
@@ -32,6 +33,13 @@ export interface ExpenseFormProps {
   expense?: Expense;
   onSaved?: (expense: Expense) => void;
   onCancel?: () => void;
+  /**
+   * `card`: fila compacta del boceto (tipo de gasto, monto, fecha y «Enviar»), pensada para estar
+   * siempre visible. Por defecto, el formulario completo de alta o edición.
+   */
+  layout?: 'default' | 'card';
+  /** Tras crear un gasto, vacía el formulario para registrar otro (solo al crear). */
+  resetOnCreate?: boolean;
 }
 
 type FieldName = 'amount' | 'date' | 'categoryId' | 'description';
@@ -53,7 +61,8 @@ function fieldOf(error: DomainError): FieldName | undefined {
   return FIELDS.find((f) => f === error.field);
 }
 
-export function ExpenseForm({ expense, onSaved, onCancel }: ExpenseFormProps) {
+export function ExpenseForm({ expense, onSaved, onCancel, layout = 'default', resetOnCreate = false }: ExpenseFormProps) {
+  const uid = useId();
   const categories = useCategories();
   const createExpense = useCreateExpense();
   const updateExpense = useUpdateExpense();
@@ -66,6 +75,7 @@ export function ExpenseForm({ expense, onSaved, onCancel }: ExpenseFormProps) {
   const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState<DomainError[]>([]);
   const [generalErrors, setGeneralErrors] = useState<string[]>([]);
+  const [justSaved, setJustSaved] = useState(false);
 
   const isEdit = expense !== undefined;
   const saving = createExpense.isPending || updateExpense.isPending;
@@ -91,6 +101,7 @@ export function ExpenseForm({ expense, onSaved, onCancel }: ExpenseFormProps) {
 
   function edit(field: FieldName, set: (v: string) => void, value: string): void {
     set(value);
+    setJustSaved(false);
     setTouched((t) => ({ ...t, [field]: true }));
     setServerErrors((errs) => errs.filter((e) => fieldOf(e) !== field));
   }
@@ -100,11 +111,23 @@ export function ExpenseForm({ expense, onSaved, onCancel }: ExpenseFormProps) {
     setSubmitted(true);
     setServerErrors([]);
     setGeneralErrors([]);
+    setJustSaved(false);
     if (localErrors.length > 0 || saving) return;
 
     const input: ExpenseInput = { amount: amount.trim(), categoryId, date, description };
     const options = {
-      onSuccess: (saved: Expense) => onSaved?.(saved),
+      onSuccess: (saved: Expense) => {
+        if (!expense && resetOnCreate) {
+          setAmount('');
+          setCategoryId('');
+          setDescription('');
+          setDate(browserClock.today());
+          setTouched({});
+          setSubmitted(false);
+          setJustSaved(true);
+        }
+        onSaved?.(saved);
+      },
       onError: (error: unknown) => {
         const domain = isApiError(error) ? error.errors : [];
         setServerErrors(domain.filter((e) => fieldOf(e) !== undefined));
@@ -121,7 +144,7 @@ export function ExpenseForm({ expense, onSaved, onCancel }: ExpenseFormProps) {
   function renderErrors(field: FieldName) {
     const messages = errorsFor(field);
     return messages.length > 0 ? (
-      <div id={`expense-${field}-error`} role="alert" className={ERROR_BOX_CLASS}>
+      <div id={`${uid}-${field}-error`} role="alert" className={ERROR_BOX_CLASS}>
         {messages.map((m) => (
           <p key={m}>{m}</p>
         ))}
@@ -133,49 +156,36 @@ export function ExpenseForm({ expense, onSaved, onCancel }: ExpenseFormProps) {
     const invalid = errorsFor(field).length > 0;
     return {
       'aria-invalid': invalid,
-      'aria-describedby': invalid ? `expense-${field}-error` : undefined,
+      'aria-describedby': invalid ? `${uid}-${field}-error` : undefined,
     };
   }
 
+  const card = layout === 'card';
+
   return (
-    <form
+    <motion.form
       onSubmit={handleSubmit}
       noValidate
       aria-label={isEdit ? 'Editar gasto' : 'Nuevo gasto'}
-      className="mb-6 grid gap-4 rounded-lg border border-slate-700 bg-slate-800/40 p-4 sm:grid-cols-2"
+      className={
+        card
+          ? 'grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.1fr)_auto] lg:items-start'
+          : 'mb-6 grid gap-4 rounded-2xl border border-slate-700/70 bg-slate-800/40 p-5 shadow-lg shadow-black/20 ring-1 ring-white/5 sm:grid-cols-3'
+      }
+      initial={card ? false : { opacity: 0, y: -10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
     >
-      <div>
-        <label htmlFor="expense-amount" className={LABEL_CLASS}>Monto</label>
-        <Input
-          id="expense-amount"
-          type="text"
-          inputMode="decimal"
-          value={amount}
-          onChange={(e) => edit('amount', setAmount, e.target.value)}
-          onBlur={() => setTouched((t) => ({ ...t, amount: true }))}
-          {...ariaProps('amount')}
-        />
-        {renderErrors('amount')}
-      </div>
+      {!card && (
+        <h3 className="m-0 text-base font-semibold text-slate-50 sm:col-span-3">
+          {isEdit ? 'Editar gasto' : 'Registrar gasto'}
+        </h3>
+      )}
 
       <div>
-        <label htmlFor="expense-date" className={LABEL_CLASS}>Fecha</label>
-        <Input
-          id="expense-date"
-          type="date"
-          value={date}
-          max={browserClock.today()}
-          onChange={(e) => edit('date', setDate, e.target.value)}
-          onBlur={() => setTouched((t) => ({ ...t, date: true }))}
-          {...ariaProps('date')}
-        />
-        {renderErrors('date')}
-      </div>
-
-      <div className="sm:col-span-2">
-        <label htmlFor="expense-categoryId" className={LABEL_CLASS}>Categoría</label>
+        <label htmlFor={`${uid}-categoryId`} className={LABEL_CLASS}>{card ? 'Tipo de gasto' : 'Categoría'}</label>
         <Select
-          id="expense-categoryId"
+          id={`${uid}-categoryId`}
           value={categoryId}
           onChange={(e) => edit('categoryId', setCategoryId, e.target.value)}
           onBlur={() => setTouched((t) => ({ ...t, categoryId: true }))}
@@ -191,10 +201,50 @@ export function ExpenseForm({ expense, onSaved, onCancel }: ExpenseFormProps) {
         {renderErrors('categoryId')}
       </div>
 
-      <div className="sm:col-span-2">
-        <label htmlFor="expense-description" className={LABEL_CLASS}>Descripción (opcional)</label>
+      <div>
+        <label htmlFor={`${uid}-amount`} className={LABEL_CLASS}>Monto</label>
+        <div className="relative">
+        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-medium text-slate-400">$</span>
+        <Input
+          id={`${uid}-amount`}
+          type="text"
+          inputMode="decimal"
+          className="pl-7"
+          value={amount}
+          onChange={(e) => edit('amount', setAmount, e.target.value)}
+          onBlur={() => setTouched((t) => ({ ...t, amount: true }))}
+          {...ariaProps('amount')}
+        />
+        </div>
+        {renderErrors('amount')}
+      </div>
+
+      <div>
+        <label htmlFor={`${uid}-date`} className={LABEL_CLASS}>Fecha</label>
+        <div className="relative">
+        <svg aria-hidden="true" viewBox="0 0 20 20" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 fill-none stroke-slate-400" strokeWidth="1.6">
+          <rect x="3" y="4.5" width="14" height="12" rx="2" />
+          <path d="M3 8.5h14M7 3v3M13 3v3" strokeLinecap="round" />
+        </svg>
+        <Input
+          id={`${uid}-date`}
+          type="date"
+          className="pl-9"
+          value={date}
+          max={browserClock.today()}
+          onChange={(e) => edit('date', setDate, e.target.value)}
+          onBlur={() => setTouched((t) => ({ ...t, date: true }))}
+          {...ariaProps('date')}
+        />
+        </div>
+        {renderErrors('date')}
+      </div>
+
+      <div className={card ? 'order-last sm:col-span-2 lg:col-span-4' : 'sm:col-span-3'}>
+        <label htmlFor={`${uid}-description`} className={LABEL_CLASS}>Descripción (opcional)</label>
         <Textarea
-          id="expense-description"
+          id={`${uid}-description`}
+          rows={card ? 1 : 3}
           value={description}
           onChange={(e) => edit('description', setDescription, e.target.value)}
           onBlur={() => setTouched((t) => ({ ...t, description: true }))}
@@ -204,23 +254,35 @@ export function ExpenseForm({ expense, onSaved, onCancel }: ExpenseFormProps) {
       </div>
 
       {generalErrors.length > 0 && (
-        <div role="alert" className={`${ERROR_BOX_CLASS} sm:col-span-2`}>
+        <div role="alert" className={`${ERROR_BOX_CLASS} ${card ? 'order-last sm:col-span-2 lg:col-span-4' : 'sm:col-span-3'}`}>
           {generalErrors.map((m) => (
             <p key={m}>{m}</p>
           ))}
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2 sm:col-span-2">
+      <div className={card ? 'flex flex-wrap items-center gap-3 lg:mt-6' : 'flex flex-wrap gap-2 sm:col-span-3'}>
         <Button type="submit" variant="primary" disabled={saving}>
-          {saving ? 'Guardando…' : isEdit ? 'Guardar cambios' : 'Agregar gasto'}
+          {saving
+            ? card
+              ? 'Enviando…'
+              : 'Guardando…'
+            : card
+              ? 'Enviar'
+              : isEdit
+                ? 'Guardar cambios'
+                : 'Agregar gasto'}
         </Button>
+        {/* El contenedor de estado existe siempre: solo cambia su texto, para que se anuncie. */}
+        <p role="status" className="m-0 text-sm font-medium text-emerald-300">
+          {justSaved ? 'Gasto registrado.' : ''}
+        </p>
         {onCancel && (
           <Button variant="secondary" onClick={onCancel} disabled={saving}>
             Cancelar
           </Button>
         )}
       </div>
-    </form>
+    </motion.form>
   );
 }

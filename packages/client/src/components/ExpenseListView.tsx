@@ -1,6 +1,7 @@
 // Listado de gastos con filtros, búsqueda y acciones de alta/edición/borrado (Req 5.1–5.7).
 
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   formatCents,
   validateExpenseFilter,
@@ -10,6 +11,7 @@ import {
 
 import { apiErrorMessages, useCategories, useExpenses } from '../api/index.js';
 import { useDebouncedValue } from '../useDebouncedValue.js';
+import { formatCop } from '../viz/currency.js';
 import { DeleteConfirmDialog } from './DeleteConfirmDialog.js';
 import { ExpenseForm } from './ExpenseForm.js';
 import {
@@ -18,7 +20,6 @@ import {
   ERROR_BOX_CLASS,
   Input,
   LABEL_CLASS,
-  PAGE_TITLE_CLASS,
   Select,
 } from './ui/index.js';
 
@@ -27,7 +28,7 @@ export const SEARCH_DEBOUNCE_MS = 275;
 
 export const NO_MATCHES_MESSAGE = 'No hay gastos que coincidan con los criterios aplicados.';
 
-type Editing = { kind: 'new' } | { kind: 'edit'; expense: Expense } | null;
+type Editing = { kind: 'edit'; expense: Expense } | null;
 
 export function ExpenseListView() {
   const ids = { cat: useId(), from: useId(), to: useId(), search: useId() };
@@ -40,6 +41,20 @@ export function ExpenseListView() {
   // El campo responde al instante, pero la consulta (y su validación) espera a que se deje de escribir.
   const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
   const [editing, setEditing] = useState<Editing>(null);
+  const editBoxRef = useRef<HTMLDivElement>(null);
+  const lastEditedId = useRef<string | null>(null);
+
+  // Al abrir la edición el foco pasa al formulario; al cerrarla vuelve al botón «Editar» de su fila.
+  useEffect(() => {
+    if (editing) {
+      lastEditedId.current = editing.expense.id;
+      editBoxRef.current?.focus();
+    } else if (lastEditedId.current !== null) {
+      const id = lastEditedId.current;
+      lastEditedId.current = null;
+      document.querySelector<HTMLElement>(`[data-edit-id="${id}"]`)?.focus();
+    }
+  }, [editing]);
   const [deleting, setDeleting] = useState<Expense | null>(null);
 
   const draft: ExpenseFilter = useMemo(() => {
@@ -83,19 +98,16 @@ export function ExpenseListView() {
 
   return (
     <section aria-labelledby={ids.cat + '-title'}>
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 id={ids.cat + '-title'} className={`${PAGE_TITLE_CLASS} mb-0`}>Gastos</h2>
-        <Button variant="primary" onClick={() => setEditing({ kind: 'new' })}>
-          Nuevo gasto
-        </Button>
-      </div>
+      <h2 id={ids.cat + '-title'} className="sr-only">Gastos</h2>
 
       {editing && (
-        <ExpenseForm
-          {...(editing.kind === 'edit' ? { expense: editing.expense } : {})}
-          onSaved={() => setEditing(null)}
-          onCancel={() => setEditing(null)}
-        />
+        <div ref={editBoxRef} tabIndex={-1} className="outline-none">
+          <ExpenseForm
+            expense={editing.expense}
+            onSaved={() => setEditing(null)}
+            onCancel={() => setEditing(null)}
+          />
+        </div>
       )}
 
       <form
@@ -175,17 +187,18 @@ export function ExpenseListView() {
               </thead>
               <tbody className="divide-y divide-slate-800">
                 {list.map((expense) => (
-                  <tr key={expense.id} className="hover:bg-slate-800/60">
+                  <tr key={expense.id} className="animate-row-in transition-colors hover:bg-slate-800/60">
                     <td className="whitespace-nowrap px-4 py-3">{expense.date}</td>
                     <td className="px-4 py-3">{nameOf(expense.categoryId)}</td>
                     <td className="px-4 py-3 text-slate-300">{expense.description}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums">
-                      {formatCents(expense.amount)}
+                      {formatCop(expense.amount)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
                       <Button
                         variant="ghost"
                         size="sm"
+                        data-edit-id={expense.id}
                         aria-label={`Editar gasto del ${expense.date} por ${formatCents(expense.amount)}`}
                         onClick={() => setEditing({ kind: 'edit', expense })}
                       >
@@ -219,14 +232,17 @@ export function ExpenseListView() {
         )}
       </div>
 
-      {deleting && (
-        <DeleteConfirmDialog
-          expense={deleting}
-          categoryName={nameOf(deleting.categoryId)}
-          onClose={() => setDeleting(null)}
-          onDeleted={() => setDeleting(null)}
-        />
-      )}
+      {deleting &&
+        // En un portal para que su capa fija no dependa de las transformaciones del diálogo que lo contiene.
+        createPortal(
+          <DeleteConfirmDialog
+            expense={deleting}
+            categoryName={nameOf(deleting.categoryId)}
+            onClose={() => setDeleting(null)}
+            onDeleted={() => setDeleting(null)}
+          />,
+          document.body,
+        )}
     </section>
   );
 }

@@ -74,9 +74,19 @@ describe('BarChart', () => {
     expect(screen.getByText('Comida: gastado $ 985 cop de $ 2.000 cop')).toBeTruthy();
   });
 
-  it('marca en rojo la barra que supera su límite', () => {
+  it('marca en rojo el porcentaje de la barra que supera su límite', () => {
     render(<BarChart title="Gasto por presupuesto" bars={bars} />);
-    expect(screen.getByText('$ 1.200').className).toContain('text-rose-300');
-    expect(screen.getByText('$ 985').className).not.toContain('text-rose-300');
+    expect(screen.getByText(/120 %/).className).toContain('text-rose-300');
+    expect(screen.getByText('49 %').className).not.toContain('text-rose-300');
+  });
+
+  it('dibuja un solo eje con marcas y las barras dentro del mismo área', () => {
+    const { container } = render(<BarChart title="Gasto por presupuesto" bars={bars} />);
+    for (const tick of ['0 %', '25 %', '50 %', '75 %', '100 %']) {
+      expect(screen.getAllByText(tick).length).toBeGreaterThan(0);
+    }
+    // Las dos barras comparten la misma lista (un único gráfico), no son columnas sueltas.
+    expect(container.querySelectorAll('ul')).toHaveLength(1);
+    expect(screen.getByText('Comida')).toBeTruthy();
   });
 });

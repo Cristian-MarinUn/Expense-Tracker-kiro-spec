@@ -10,6 +10,7 @@ import type {
   Expense,
   ExpenseFilter,
   ExpenseInput,
+  ExpensePage,
   Money,
   PeriodType,
 } from '@expense-tracker/shared';
@@ -150,7 +151,12 @@ function buildQuery(params: Record<string, QueryValue>): string {
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
+  /** Recibe la respuesta correcta (p. ej. para leer cabeceras) antes de devolver el cuerpo. */
+  onResponse?: (response: Response) => void;
 }
+
+/** Cabecera con el cursor de la página siguiente de GET /api/expenses. */
+export const NEXT_CURSOR_HEADER = 'X-Next-Cursor';
 
 /** Ejecuta la petición y devuelve el JSON (o `undefined` en 204). Lanza ApiError ante cualquier fallo. */
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -186,6 +192,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     }
     throw parseErrorBody(body, response.status);
   }
+  options.onResponse?.(response);
   return body as T;
 }
 
@@ -213,16 +220,20 @@ const enc = encodeURIComponent;
 
 export const apiClient = {
   // Gastos (Req 1, 2, 3, 5)
-  async listExpenses(filter: ExpenseFilter = {}): Promise<Expense[]> {
+  /** Una página de gastos; `cursor` es el `nextCursor` de la página anterior. */
+  async listExpensesPage(filter: ExpenseFilter = {}, cursor?: string): Promise<ExpensePage> {
+    let nextCursor: string | null = null;
     const dtos = await request<ExpenseDto[]>(
       `/api/expenses${buildQuery({
         categoryId: filter.categoryId,
         dateFrom: filter.dateFrom,
         dateTo: filter.dateTo,
         search: filter.search,
+        cursor,
       })}`,
+      { onResponse: (response) => (nextCursor = response.headers.get(NEXT_CURSOR_HEADER) || null) },
     );
-    return dtos.map(expenseFromDto);
+    return { items: dtos.map(expenseFromDto), nextCursor };
   },
   async getExpense(id: string): Promise<Expense> {
     return expenseFromDto(await request<ExpenseDto>(`/api/expenses/${enc(id)}`));

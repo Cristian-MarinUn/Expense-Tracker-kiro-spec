@@ -3,10 +3,13 @@
 import { useEffect } from 'react';
 import {
   keepPreviousData,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
   type QueryClient,
+  type UseInfiniteQueryResult,
+  type InfiniteData,
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query';
@@ -19,6 +22,7 @@ import type {
   Expense,
   ExpenseFilter,
   ExpenseInput,
+  ExpensePage,
   Money,
 } from '@expense-tracker/shared';
 
@@ -76,10 +80,15 @@ function invalidateBudgetData(qc: QueryClient): Promise<unknown> {
 // Consultas
 // ---------------------------------------------------------------------------------------------
 
-export function useExpenses(filter: ExpenseFilter = {}): UseQueryResult<Expense[], ApiError> {
-  return useQuery({
+/** Listado de gastos por páginas (`fetchNextPage` carga la siguiente con el cursor). */
+export function useExpenses(
+  filter: ExpenseFilter = {},
+): UseInfiniteQueryResult<InfiniteData<ExpensePage, string | undefined>, ApiError> {
+  return useInfiniteQuery({
     queryKey: queryKeys.expenseList(filter),
-    queryFn: () => apiClient.listExpenses(filter),
+    queryFn: ({ pageParam }) => apiClient.listExpensesPage(filter, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
     placeholderData: keepPreviousData,
   });
 }

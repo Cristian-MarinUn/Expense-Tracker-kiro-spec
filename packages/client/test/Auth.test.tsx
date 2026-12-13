@@ -142,7 +142,7 @@ describe('sesión', () => {
     const api = mockApi(loggedInRoutes({ 'POST /api/auth/logout': () => ({ status: 204 }) }));
     const { queryClient } = renderWithClient(<App />);
     await screen.findByText('Aún no hay gastos registrados.');
-    queryClient.setQueryData(['expenses', 'list', {}], [fakeExpense('privado')]);
+    queryClient.setQueryData(['expenses', 'list', {}], { pages: [{ items: [fakeExpense('privado')], nextCursor: null }], pageParams: [undefined] });
     fireEvent.click(screen.getByRole('button', { name: 'Salir' }));
     expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeTruthy();
     expect(api.callsTo('POST', '/api/auth/logout')).toHaveLength(1);
@@ -177,7 +177,7 @@ describe('sesión', () => {
       }),
     );
     const { queryClient } = renderWithClient(<App />);
-    queryClient.setQueryData(['expenses', 'list', {}], [fakeExpense('ajeno')]);
+    queryClient.setQueryData(['expenses', 'list', {}], { pages: [{ items: [fakeExpense('ajeno')], nextCursor: null }], pageParams: [undefined] });
     await screen.findByLabelText('Correo electrónico');
     fill('Correo electrónico', 'bea@example.com');
     fill('Contraseña', 'otra-clave-larga');

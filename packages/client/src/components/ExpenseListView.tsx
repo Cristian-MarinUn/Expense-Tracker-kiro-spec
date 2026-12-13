@@ -9,6 +9,7 @@ import {
 } from '@expense-tracker/shared';
 
 import { apiErrorMessages, useCategories, useExpenses } from '../api/index.js';
+import { useDebouncedValue } from '../useDebouncedValue.js';
 import { DeleteConfirmDialog } from './DeleteConfirmDialog.js';
 import { ExpenseForm } from './ExpenseForm.js';
 import {
@@ -20,6 +21,9 @@ import {
   PAGE_TITLE_CLASS,
   Select,
 } from './ui/index.js';
+
+/** Espera tras la última tecla antes de consultar la búsqueda. */
+export const SEARCH_DEBOUNCE_MS = 275;
 
 export const NO_MATCHES_MESSAGE = 'No hay gastos que coincidan con los criterios aplicados.';
 
@@ -33,6 +37,8 @@ export function ExpenseListView() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [search, setSearch] = useState('');
+  // El campo responde al instante, pero la consulta (y su validación) espera a que se deje de escribir.
+  const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
   const [editing, setEditing] = useState<Editing>(null);
   const [deleting, setDeleting] = useState<Expense | null>(null);
 
@@ -41,9 +47,9 @@ export function ExpenseListView() {
     if (categoryId) f.categoryId = categoryId;
     if (dateFrom) f.dateFrom = dateFrom;
     if (dateTo) f.dateTo = dateTo;
-    if (search) f.search = search;
+    if (debouncedSearch) f.search = debouncedSearch;
     return f;
-  }, [categoryId, dateFrom, dateTo, search]);
+  }, [categoryId, dateFrom, dateTo, debouncedSearch]);
 
   const validation = useMemo(() => validateExpenseFilter(draft), [draft]);
   const filterErrors = validation.ok ? [] : validation.errors.map((e) => e.message);
@@ -57,12 +63,13 @@ export function ExpenseListView() {
 
   const query = useExpenses(appliedFilter);
 
-  // Último listado recibido, para conservarlo si una consulta falla.
+  // Último listado recibido (todas las páginas cargadas), para conservarlo si una consulta falla.
+  const received = useMemo(() => query.data?.pages.flatMap((p) => p.items), [query.data]);
   const [lastList, setLastList] = useState<Expense[]>([]);
-  if (query.data && !query.isPlaceholderData && query.data !== lastList) {
-    setLastList(query.data);
+  if (received && !query.isPlaceholderData && received !== lastList) {
+    setLastList(received);
   }
-  const list = query.data ?? lastList;
+  const list = received ?? lastList;
 
   const categoryNames = useMemo(
     () => new Map((categories.data ?? []).map((c) => [c.id, c.name])),
@@ -197,6 +204,17 @@ export function ExpenseListView() {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+        {query.hasNextPage && (
+          <div className="mt-3 text-center">
+            <Button
+              variant="secondary"
+              onClick={() => void query.fetchNextPage()}
+              disabled={query.isFetchingNextPage}
+            >
+              {query.isFetchingNextPage ? 'Cargando…' : 'Cargar más'}
+            </Button>
           </div>
         )}
       </div>

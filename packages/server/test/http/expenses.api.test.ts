@@ -211,3 +211,51 @@ describe('GET /api/expenses', () => {
     expect(codes(repeated.body)).toEqual([ErrorCode.SEARCH_TEXT_NOT_TEXT]);
   });
 });
+
+describe('GET /api/expenses paginado', () => {
+  async function addMany(n: number) {
+    for (let i = 0; i < n; i++) {
+      await request(t.app).post('/api/expenses').send({ amount: String(i + 1), categoryId: t.seedId, date: TODAY, description: `g${i}` });
+    }
+  }
+
+  it('limit y X-Next-Cursor: las páginas encadenadas cubren todo sin repetir', async () => {
+    await addMany(5);
+    const p1 = await request(t.app).get('/api/expenses').query({ limit: 2 });
+    expect(p1.status).toBe(200);
+    expect(p1.body).toHaveLength(2);
+    const c1 = p1.headers['x-next-cursor'];
+    expect(c1).toBeTruthy();
+    const p2 = await request(t.app).get('/api/expenses').query({ limit: 2, cursor: c1 });
+    const p3 = await request(t.app).get('/api/expenses').query({ limit: 2, cursor: p2.headers['x-next-cursor'] });
+    expect(p3.body).toHaveLength(1);
+    expect(p3.headers['x-next-cursor']).toBeUndefined();
+    const all = (await request(t.app).get('/api/expenses')).body.map((e: { id: string }) => e.id);
+    expect([...p1.body, ...p2.body, ...p3.body].map((e: { id: string }) => e.id)).toEqual(all);
+  });
+
+  it('sin parámetros devuelve el array completo (hasta 200) y sin cabecera de cursor', async () => {
+    await addMany(3);
+    const res = await request(t.app).get('/api/expenses');
+    expect(res.body).toHaveLength(3);
+    expect(res.headers['x-next-cursor']).toBeUndefined();
+  });
+
+  it('limit o cursor inválidos → 400 INVALID_PAGE_REQUEST', async () => {
+    for (const query of [{ limit: '0' }, { limit: '501' }, { limit: 'abc' }, { limit: '-3' }, { limit: '1.5' }, { cursor: 'basura' }]) {
+      const res = await request(t.app).get('/api/expenses').query(query);
+      expect(res.status).toBe(400);
+      expect(codes(res.body)).toEqual([ErrorCode.INVALID_PAGE_REQUEST]);
+    }
+    const repeated = await request(t.app).get('/api/expenses?limit=1&limit=2');
+    expect(codes(repeated.body)).toEqual([ErrorCode.INVALID_PAGE_REQUEST]);
+  });
+
+  it('los resúmenes no dependen de la página', async () => {
+    await addMany(4);
+    const total = (await request(t.app).get('/api/summary/total').query({ periodType: 'month', referenceDate: TODAY })).body;
+    await request(t.app).get('/api/expenses').query({ limit: 1 });
+    const again = (await request(t.app).get('/api/summary/total').query({ periodType: 'month', referenceDate: TODAY })).body;
+    expect(again).toEqual(total);
+  });
+});

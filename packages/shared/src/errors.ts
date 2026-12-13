@@ -16,6 +16,7 @@ export enum ErrorCode {
   CATEGORY_ID_NOT_FOUND = 'CATEGORY_ID_NOT_FOUND',
   INVALID_DATE_RANGE = 'INVALID_DATE_RANGE',
   SEARCH_TEXT_INVALID = 'SEARCH_TEXT_INVALID',
+  INVALID_PAGE_REQUEST = 'INVALID_PAGE_REQUEST',
   BUDGET_LIMIT_NOT_POSITIVE = 'BUDGET_LIMIT_NOT_POSITIVE',
   BUDGET_DUPLICATE = 'BUDGET_DUPLICATE',
   BUDGET_NOT_FOUND = 'BUDGET_NOT_FOUND',
@@ -109,6 +110,10 @@ export const ERROR_CATALOG: Readonly<Record<ErrorCode, ErrorDefinition>> = Objec
   },
   [ErrorCode.SEARCH_TEXT_INVALID]: {
     message: 'El texto de búsqueda debe tener entre 1 y 100 caracteres.',
+    httpStatus: 400,
+  },
+  [ErrorCode.INVALID_PAGE_REQUEST]: {
+    message: 'El límite (1 a 500) o el cursor de paginación no son válidos.',
     httpStatus: 400,
   },
   [ErrorCode.BUDGET_LIMIT_NOT_POSITIVE]: { message: 'El límite debe ser mayor que cero.', httpStatus: 400 },

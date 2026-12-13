@@ -14,7 +14,8 @@ export interface ApiCall {
   body: unknown;
 }
 
-export type Reply = { status: number; body?: unknown } | Promise<{ status: number; body?: unknown }>;
+export type ReplyValue = { status: number; body?: unknown; headers?: Record<string, string> };
+export type Reply = ReplyValue | Promise<ReplyValue>;
 export type Handler = (call: ApiCall) => Reply;
 
 /** Respuesta de error de dominio como la que envía el servidor. */
@@ -48,7 +49,7 @@ export function mockApi(routes: Record<string, Handler>) {
     const reply = route ? await route.handler(call) : { status: 404, body: { errors: [] } };
     return new Response(reply.status === 204 ? null : JSON.stringify(reply.body ?? null), {
       status: reply.status,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...reply.headers },
     });
   });
   vi.stubGlobal('fetch', fetchMock);

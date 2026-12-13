@@ -293,6 +293,28 @@ export function parseExpenseFilterQuery(query: unknown): Result<ExpenseFilter> {
 }
 
 /**
+ * Paginación de GET /api/expenses: `limit` (entero, se valida su rango en el servicio) y `cursor`
+ * (opaco). Vacíos equivalen a ausentes; un `limit` que no es un entero decimal da
+ * INVALID_PAGE_REQUEST.
+ */
+export function parsePageQuery(query: unknown): Result<{ limit?: number; cursor?: string }> {
+  const q = asRecord(query);
+  const invalid = fail<{ limit?: number; cursor?: string }>(domainError(ErrorCode.INVALID_PAGE_REQUEST));
+  const rawLimit = q.limit;
+  const rawCursor = q.cursor;
+  if ((rawLimit !== undefined && typeof rawLimit !== 'string') || (rawCursor !== undefined && typeof rawCursor !== 'string')) {
+    return invalid;
+  }
+  const page: { limit?: number; cursor?: string } = {};
+  if (rawLimit !== undefined && rawLimit !== '') {
+    if (!/^\d{1,6}$/.test(rawLimit)) return invalid;
+    page.limit = Number(rawLimit);
+  }
+  if (rawCursor !== undefined && rawCursor !== '') page.cursor = rawCursor;
+  return ok(page);
+}
+
+/**
  * Query de los resúmenes (y de las alertas de presupuestos): `periodType` obligatorio y uno de
  * `day|week|month|custom`. Para `custom` son obligatorios `dateFrom` y `dateTo`; para el resto
  * `referenceDate` es opcional (por defecto la fecha del Clock). La validez de las fechas y del

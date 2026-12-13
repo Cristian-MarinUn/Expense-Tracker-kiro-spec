@@ -2,8 +2,8 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ErrorCode, errorMessage } from '@expense-tracker/shared';
-import { NO_MATCHES_MESSAGE, ExpenseListView } from '../src/components/ExpenseListView.js';
-import { FOOD, SEED, expenseDto, mockApi, renderWithClient } from './helpers.js';
+import { NO_MATCHES_MESSAGE, SEARCH_DEBOUNCE_MS, ExpenseListView } from '../src/components/ExpenseListView.js';
+import { FOOD, SEED, expenseDto, flush, mockApi, renderWithClient } from './helpers.js';
 
 const EXPENSES = [
   expenseDto({ id: 'e-2', amount: '30.00', categoryId: FOOD.id, date: '2025-06-12', description: 'Cena' }),
@@ -79,5 +79,73 @@ describe('ExpenseListView', () => {
     const dialog = screen.getByRole('alertdialog');
     expect(within(dialog).getByText('Comida')).toBeTruthy();
     expect(within(dialog).getByText('30.00')).toBeTruthy();
+  });
+
+  it('la búsqueda espera a que se deje de escribir: una sola consulta con el texto final', async () => {
+    const api = setup();
+    await screen.findByText('Cena');
+    const before = api.callsTo('GET', '/api/expenses').length;
+    const search = screen.getByLabelText('Buscar en la descripción');
+    for (const text of ['c', 'ca', 'caf']) fireEvent.change(search, { target: { value: text } });
+    // El campo ya muestra lo escrito, pero todavía no se ha consultado nada.
+    expect((search as HTMLInputElement).value).toBe('caf');
+    await flush(SEARCH_DEBOUNCE_MS / 3);
+    expect(api.callsTo('GET', '/api/expenses')).toHaveLength(before);
+    await waitFor(() => expect(api.callsTo('GET', '/api/expenses').length).toBe(before + 1));
+    await flush();
+    const searches = api.callsTo('GET', '/api/expenses').slice(before).map((c) => c.query.get('search'));
+    expect(searches).toEqual(['caf']);
+  });
+});
+
+describe('ExpenseListView: paginación', () => {
+  const page = (from: number, to: number) =>
+    Array.from({ length: to - from }, (_, i) =>
+      expenseDto({ id: `p-${from + i}`, description: `Gasto ${from + i}`, date: '2025-06-10' }),
+    );
+
+  function setupPages() {
+    return mockApi({
+      'GET /api/categories': () => ({ status: 200, body: [SEED] }),
+      'GET /api/expenses': (c) =>
+        c.query.get('cursor') === 'c-1'
+          ? { status: 200, body: page(3, 5) }
+          : { status: 200, body: page(0, 3), headers: { 'X-Next-Cursor': 'c-1' } },
+    });
+  }
+
+  it('«Cargar más» añade la página siguiente con el cursor y desaparece en la última', async () => {
+    const api = setupPages();
+    renderWithClient(<ExpenseListView />);
+    await screen.findByText('Gasto 0');
+    expect(screen.queryByText('Gasto 3')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cargar más' }));
+    await screen.findByText('Gasto 4');
+    expect(rows().map((r) => r[2])).toEqual(['Gasto 0', 'Gasto 1', 'Gasto 2', 'Gasto 3', 'Gasto 4']);
+    expect(api.callsTo('GET', '/api/expenses').map((c) => c.query.get('cursor'))).toEqual([null, 'c-1']);
+    expect(screen.queryByRole('button', { name: 'Cargar más' })).toBeNull();
+  });
+
+  it('sin cabecera de cursor no hay botón «Cargar más»', async () => {
+    mockApi({
+      'GET /api/categories': () => ({ status: 200, body: [SEED] }),
+      'GET /api/expenses': () => ({ status: 200, body: page(0, 2) }),
+    });
+    renderWithClient(<ExpenseListView />);
+    await screen.findByText('Gasto 0');
+    expect(screen.queryByRole('button', { name: 'Cargar más' })).toBeNull();
+  });
+
+  it('cambiar un filtro vuelve a la primera página', async () => {
+    const api = setupPages();
+    renderWithClient(<ExpenseListView />);
+    await screen.findByText('Gasto 0');
+    fireEvent.click(screen.getByRole('button', { name: 'Cargar más' }));
+    await screen.findByText('Gasto 4');
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2025-06-01' } });
+    await waitFor(() =>
+      expect(api.callsTo('GET', '/api/expenses').some((c) => c.query.get('dateFrom') === '2025-06-01' && c.query.get('cursor') === null)).toBe(true),
+    );
   });
 });

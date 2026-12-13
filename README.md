@@ -89,6 +89,8 @@ Desde la raíz:
 | `GET /api/config` | Configuración visible para el cliente (`budgetsEnabled`) |
 | `GET, POST /api/expenses` | Listar (con filtros) y crear gastos |
 | `GET, PUT, DELETE /api/expenses/:id` | Consultar, editar y eliminar un gasto |
+
+`GET /api/expenses` está paginado: `limit` (1 a 500, por defecto 200) y `cursor`. El cuerpo sigue siendo un array y, si quedan más gastos, la respuesta trae la cabecera `X-Next-Cursor` con el cursor de la página siguiente (el orden es el mismo: fecha desc, creación desc, id). Un `limit` o `cursor` inválidos dan `400 INVALID_PAGE_REQUEST`. Los resúmenes y alertas no dependen de la página. La búsqueda por texto se aplica antes del límite.
 | `GET, POST /api/categories` | Listar y crear categorías |
 | `PUT, DELETE /api/categories/:id` | Editar y eliminar una categoría |
 | `GET /api/summary/total` | Total del periodo |

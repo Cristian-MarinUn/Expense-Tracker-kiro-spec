@@ -41,4 +41,5 @@ Plan: 1) vitest 5, CI y pruebas de shared y del dominio puro; 2) pruebas de serv
 - Pruebas HTTP: `createTestApp()` es asíncrono; `t.app` inyecta la cookie del usuario de prueba y `t.rawApp` no.
 - Copias de seguridad (`server/src/persistence/backup.ts`): `db.backup()` al arrancar y cada 24 h en `BACKUP_DIR` (por defecto `data/backups`, ya ignorado por git vía `data/`) como `expenses-YYYY-MM-DD.db`; `BACKUP_KEEP` (por defecto 14, entero ≥ 1) y solo se borran archivos con ese patrón. Un fallo se registra y no tira el servidor; no se copian las BD en memoria. Son copias en el mismo disco: para protegerse de un fallo del disco hay que llevarlas fuera.
 - Cliente servido por Express: si existe `CLIENT_DIR` (por defecto `packages/client/dist-web`) con `index.html`, `createApp` sirve los estáticos y hace fallback a `index.html` para GET que no sean /api y sin extensión; una ruta /api inexistente da 404 JSON `ROUTE_NOT_FOUND`. `npm run start:prod` compila servidor y cliente y arranca. En desarrollo se sigue usando `npm run dev` (proxy de Vite).
-- Pendiente: HTTPS (proxy inverso), recuperación de contraseña.
+- HTTPS: `deploy/Caddyfile` (ejemplo con Caddy, no instalado) y sección «Despliegue con HTTPS» del README: `COOKIE_SECURE=true` y `TRUST_PROXY=true` detrás del proxy.
+- Pendiente: recuperación de contraseña.

@@ -1,6 +1,6 @@
 # Seguidor de Gastos
 
-Aplicación web de un solo usuario para registrar, filtrar y resumir gastos personales, con presupuestos opcionales por categoría. Los datos se guardan en una base de datos SQLite local.
+Aplicación web con cuentas de usuario (correo y contraseña) para registrar, filtrar y resumir gastos personales, con presupuestos opcionales por categoría. Los datos se guardan en una base de datos SQLite local.
 
 ## Funcionalidades
 
@@ -108,3 +108,25 @@ Los resúmenes y las alertas aceptan `periodType`, `referenceDate`, `dateFrom` y
 ## Estado del proyecto
 
 Proyecto en desarrollo (versión 0.1.0). La API, la lógica de dominio y la interfaz de gastos, categorías, resúmenes y presupuestos están implementadas. Los tres paquetes tienen pruebas automatizadas que se ejecutan en GitHub Actions: unitarias y de propiedades (fast-check), de integración de la API (Supertest sobre SQLite) y de componentes del cliente (Testing Library). La sección Ingresos no está implementada. El repositorio no incluye todavía un archivo de licencia.
+
+## Despliegue con HTTPS
+
+La aplicación escucha por defecto en `127.0.0.1` y sirve también el cliente compilado, así que un solo proceso basta. Para exponerla en internet pon un proxy inverso con HTTPS delante; en [`deploy/Caddyfile`](deploy/Caddyfile) hay un ejemplo con Caddy (certificado automático). Pasos:
+
+1. Apunta tu dominio (registro DNS) a este equipo y abre los puertos 80 y 443.
+2. Arranca la aplicación solo en local, con estas variables de entorno (el servidor no lee archivos `.env`):
+
+   | Variable | Valor | Para qué |
+   |---|---|---|
+   | `COOKIE_SECURE` | `true` | La cookie de sesión solo viaja por HTTPS. |
+   | `TRUST_PROXY` | `true` | Express usa `X-Forwarded-For`/`-Proto` del proxy (límite de intentos por IP real). |
+   | `HOST` / `PORT` | `127.0.0.1` / `3000` | Solo accesible a través del proxy. |
+   | `DB_PATH`, `BACKUP_DIR`, `BACKUP_KEEP` | opcional | Ruta de la base y de las copias diarias. |
+
+   ```bash
+   COOKIE_SECURE=true TRUST_PROXY=true npm run start:prod
+   ```
+
+3. Ejecuta `caddy run --config deploy/Caddyfile` (con tu dominio en el archivo).
+
+No actives `TRUST_PROXY` si la aplicación es accesible directamente sin proxy: cualquiera podría falsear su IP. Las copias de `BACKUP_DIR` están en el mismo disco que la base; llévalas también a otro sitio.

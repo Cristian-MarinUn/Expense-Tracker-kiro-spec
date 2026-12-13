@@ -75,7 +75,9 @@ export function BudgetEditDialog({ today, items, monthSpent, onClose }: BudgetEd
   const existing = (categoryId: string): BudgetProgress | undefined =>
     items.find((p) => p.budget.categoryId === categoryId);
   const initialId = items[0]?.budget.categoryId ?? list[0]?.id ?? '';
-  const [categoryId, setCategoryId] = useState(initialId);
+  const [chosenId, setCategoryId] = useState('');
+  // Si las categorías llegaron después de abrir la ventana, se parte de la primera disponible.
+  const categoryId = chosenId !== '' ? chosenId : initialId;
   const [limit, setLimit] = useState(() => {
     const current = existing(initialId);
     return current ? formatCents(current.budget.limit) : '';
@@ -199,19 +201,22 @@ export function BudgetAddDialog({ today, monthSpent, onClose }: BudgetAddDialogP
       }
     }
     setSaving(true);
+    let createdCategory = false;
     try {
       const category = match ?? (await createCategory.mutateAsync(name.trim()));
+      createdCategory = match === undefined;
       const input = monthInput(limit, category.id, today);
       if (input !== null) await createBudget.mutateAsync(input);
       onClose();
     } catch (error) {
-      setErrors(apiErrorMessages(error));
+      const messages = apiErrorMessages(error);
+      setErrors(createdCategory ? ['La categoría se creó, pero falta guardar el presupuesto. Vuelve a pulsar Guardar.', ...messages] : messages);
       setSaving(false);
     }
   }
 
   return (
-    <Dialog title="Añadir presupuesto" size="md" onClose={onClose}>
+    <Dialog title="Añadir presupuesto" size="md" onClose={saving ? () => undefined : onClose}>
       <form onSubmit={(e) => void submit(e)} noValidate aria-label="Añadir presupuesto" className="space-y-4">
         <div>
           <label htmlFor="budget-add-name" className={LABEL_CLASS}>Ingrese el nombre</label>

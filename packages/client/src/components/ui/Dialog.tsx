@@ -18,6 +18,10 @@ export interface DialogProps {
   size?: keyof typeof SIZES;
 }
 
+/** Diálogos abiertos a la vez: el fondo solo recupera su desplazamiento cuando se cierra el último. */
+let openDialogs = 0;
+let savedOverflow = '';
+
 export function Dialog({ title, onClose, children, size = 'lg' }: DialogProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -26,11 +30,13 @@ export function Dialog({ title, onClose, children, size = 'lg' }: DialogProps) {
   // Foco inicial dentro del diálogo, bloqueo del fondo y restauración del foco al cerrar.
   useEffect(() => {
     const previous = document.activeElement;
-    const overflow = document.body.style.overflow;
+    if (openDialogs === 0) savedOverflow = document.body.style.overflow;
+    openDialogs += 1;
     document.body.style.overflow = 'hidden';
     panelRef.current?.focus();
     return () => {
-      document.body.style.overflow = overflow;
+      openDialogs -= 1;
+      if (openDialogs === 0) document.body.style.overflow = savedOverflow;
       if (previous instanceof HTMLElement) previous.focus();
     };
   }, []);
@@ -80,13 +86,13 @@ export function Dialog({ title, onClose, children, size = 'lg' }: DialogProps) {
         aria-labelledby={titleId}
         tabIndex={-1}
         onKeyDown={handleKeyDown}
-        className={`flex max-h-[92vh] w-full ${SIZES[size]} flex-col rounded-t-2xl bg-slate-900 shadow-2xl ring-1 ring-slate-700 outline-none sm:rounded-2xl`}
+        className={`flex max-h-[92dvh] w-full ${SIZES[size]} flex-col rounded-t-2xl bg-slate-900 shadow-2xl ring-1 ring-slate-700 outline-none sm:rounded-2xl`}
         initial={reduce ? false : { opacity: 0, y: 28, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={reduce ? { opacity: 0 } : { opacity: 0, y: 20, scale: 0.98 }}
         transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-slate-800 px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-800 px-5 py-4">
           <h2 id={titleId} className="m-0 text-lg font-semibold text-slate-50">
             {title}
           </h2>

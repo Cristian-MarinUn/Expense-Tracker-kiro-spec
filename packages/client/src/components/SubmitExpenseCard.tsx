@@ -9,7 +9,7 @@ import { useCategories, useExpenses } from '../api/index.js';
 import { formatCop } from '../viz/currency.js';
 import { Reveal } from '../viz/Reveal.js';
 import { ExpenseForm } from './ExpenseForm.js';
-import { Button, Dialog, EMPTY_CLASS } from './ui/index.js';
+import { Button, CARD_CLASS, CARD_TITLE_CLASS, Dialog, EMPTY_CLASS } from './ui/index.js';
 
 /** Cuántos gastos recientes ofrece la lista de «editar» (el listado completo está en «Ver gastos»). */
 export const PICKER_SIZE = 8;
@@ -91,10 +91,10 @@ export function SubmitExpenseCard() {
     <Reveal>
       <section
         aria-labelledby="submit-expense-title"
-        className="mb-4 rounded-2xl border border-slate-700/70 bg-slate-900/70 p-5 shadow-lg shadow-black/20 ring-1 ring-white/5"
+        className={CARD_CLASS}
       >
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 id="submit-expense-title" className="m-0 text-lg font-semibold text-slate-50">
+          <h2 id="submit-expense-title" className={CARD_TITLE_CLASS}>
             Submit Expense
           </h2>
           <Button variant="ghost" size="sm" aria-label="Editar un gasto" onClick={() => setPicking(true)}>

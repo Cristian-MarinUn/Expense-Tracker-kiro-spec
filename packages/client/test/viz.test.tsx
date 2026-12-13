@@ -63,8 +63,8 @@ describe('DonutChart', () => {
 
 describe('BarChart', () => {
   const bars = [
-    { label: 'Comida', value: 98_500, max: 200_000, color: '#818cf8', valueLabel: '$ 985', description: 'Comida: gastado $ 985 cop de $ 2.000 cop' },
-    { label: 'Ropa', value: 120_000, max: 100_000, color: '#34d399', valueLabel: '$ 1.200', description: 'Ropa: gastado $ 1.200 cop de $ 1.000 cop' },
+    { key: 'b-1', label: 'Comida', value: 98_500, max: 200_000, color: '#818cf8', valueLabel: '$ 985', description: 'Comida: gastado $ 985 cop de $ 2.000 cop' },
+    { key: 'b-2', label: 'Ropa', value: 120_000, max: 100_000, color: '#34d399', valueLabel: '$ 1.200', description: 'Ropa: gastado $ 1.200 cop de $ 1.000 cop' },
   ];
 
   it('es una lista con una descripción textual por barra', () => {

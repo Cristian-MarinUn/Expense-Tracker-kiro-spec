@@ -374,3 +374,51 @@ describe('presupuestos', () => {
     expect(screen.queryByRole('button', { name: 'Añadir presupuesto' })).toBeNull();
   });
 });
+
+describe('robustez', () => {
+  it('al cerrar a la vez el selector y la edición el fondo recupera el desplazamiento', async () => {
+    setup({ 'PUT /api/expenses/:id': () => ({ status: 200, body: expenseDto({ id: 'e-2', amount: '31.00', categoryId: FOOD.id }) }) });
+    await screen.findByRole('option', { name: 'Comida' });
+    fireEvent.click(screen.getByRole('button', { name: 'Editar un gasto' }));
+    await screen.findAllByRole('radio');
+    fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+    const edit = await screen.findByRole('dialog', { name: 'Editar gasto seleccionado' });
+    expect(document.body.style.overflow).toBe('hidden');
+    fireEvent.change(within(edit).getByLabelText('Monto'), { target: { value: '31' } });
+    fireEvent.click(within(edit).getByRole('button', { name: 'Guardar cambios' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.body.style.overflow).toBe('');
+  });
+
+  it('si fallan los presupuestos lo dice en lugar de invitar a crear uno', async () => {
+    setup({ 'GET /api/budgets': () => ({ status: 500, body: { errors: [] } }) });
+    expect(await screen.findByText(/No se pudieron cargar los presupuestos/)).toBeTruthy();
+    expect(screen.queryByText(/Aún no hay presupuestos vigentes/)).toBeNull();
+  });
+
+  it('mientras no se guarda, Escape no cierra «Añadir presupuesto» a mitad de guardado', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    setup({
+      'POST /api/categories': async () => {
+        await gate;
+        return { status: 201, body: { id: 'cat-9', name: 'Ocio', isSeed: false } };
+      },
+      'POST /api/budgets': () => ({ status: 201, body: budget('b-9', 'cat-9', '50.00') }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Añadir presupuesto' }));
+    const d = await screen.findByRole('dialog', { name: 'Añadir presupuesto' });
+    fireEvent.change(within(d).getByLabelText('Ingrese el nombre'), { target: { value: 'Ocio' } });
+    fireEvent.change(within(d).getByLabelText('Monto límite'), { target: { value: '50' } });
+    fireEvent.click(within(d).getByRole('button', { name: 'Guardar' }));
+    await within(d).findByRole('button', { name: 'Guardando…' });
+    fireEvent.keyDown(d, { key: 'Escape' });
+    await flush();
+    expect(screen.queryByRole('dialog', { name: 'Añadir presupuesto' })).not.toBeNull();
+    release();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+});
+

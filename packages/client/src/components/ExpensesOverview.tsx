@@ -19,12 +19,12 @@ import { seriesColor } from '../viz/palette.js';
 import { Reveal } from '../viz/Reveal.js';
 import { useStoredSet } from '../useStoredSet.js';
 import { BudgetAddDialog, BudgetEditDialog, DeleteBudgetDialog } from './BudgetDialogs.js';
-import { Button } from './ui/index.js';
+import { Button, CARD_CLASS, CARD_TITLE_CLASS } from './ui/index.js';
 
 /** Categorías de presupuesto que la persona ocultó del gráfico (solo este navegador). */
 export const HIDDEN_BUDGETS_KEY = 'expense-tracker:hidden-budget-categories';
 
-const CARD = 'rounded-2xl border border-slate-700/70 bg-slate-900/70 p-5 shadow-lg shadow-black/20 ring-1 ring-white/5';
+const CARD = CARD_CLASS;
 
 function todayLocal(): string {
   const d = new Date();
@@ -56,7 +56,16 @@ export function ExpensesOverview() {
   );
 
   // Sin datos del mes no hay nada fiable que dibujar: la lista de gastos de abajo ya informa del error.
-  if (!total.isSuccess || !byCategory.isSuccess) return null;
+  if (total.data === undefined || byCategory.data === undefined) {
+    if (!total.isPending && !byCategory.isPending) return null;
+    // Reserva el sitio de las tarjetas para que el resto de la pantalla no salte al llegar los datos.
+    return (
+      <div aria-hidden="true" className="grid gap-4 lg:grid-cols-2">
+        <div className={`${CARD} h-52 animate-pulse`} />
+        <div className={`${CARD} hidden h-52 animate-pulse lg:block`} />
+      </div>
+    );
+  }
 
   const hasBudgets = budgetsEnabled && progress.isSuccess;
 
@@ -73,7 +82,7 @@ export function ExpensesOverview() {
     remainingCard = (
       <>
         <div className="min-w-0">
-          <h2 className="m-0 text-sm font-medium text-slate-300">Dinero restante</h2>
+          <h2 className={CARD_TITLE_CLASS}>Dinero restante</h2>
           <p className="m-0 mt-1 text-xs text-slate-400">Presupuestos vigentes menos lo gastado</p>
           <AnimatedNumber
             value={remaining}
@@ -106,7 +115,7 @@ export function ExpensesOverview() {
     remainingCard = (
       <>
         <div className="min-w-0">
-          <h2 className="m-0 text-sm font-medium text-slate-300">Gastado este mes</h2>
+          <h2 className={CARD_TITLE_CLASS}>Gastado este mes</h2>
           <p className="m-0 mt-1 text-xs text-slate-400">
             Define un presupuesto para ver aquí cuánto dinero te queda
           </p>
@@ -151,22 +160,23 @@ export function ExpensesOverview() {
       max: p.budget.limit,
       color: seriesColor(i),
       valueLabel: formatCop(p.spent, { suffix: false }),
+      key: p.budget.id,
       description: `${name}: gastado ${formatCop(p.spent)} de ${formatCop(p.budget.limit)}`,
     };
   });
 
   return (
-    <div className="mb-6 grid gap-4 lg:grid-cols-2" data-testid="expenses-overview">
-      <Reveal>
+    <div className="grid gap-4 lg:grid-cols-2" data-testid="expenses-overview">
+      <Reveal className="h-full">
         <section aria-label="Dinero restante" className={`${CARD} flex h-full flex-col-reverse items-center justify-between gap-5 sm:flex-row`}>
           {remainingCard}
         </section>
       </Reveal>
       {budgetsEnabled && !progress.isPending && (
-        <Reveal delay={0.1}>
+        <Reveal delay={0.1} className="h-full">
           <section aria-labelledby="overview-budgets" className={`${CARD} h-full`}>
             <div className="mb-4 flex items-center justify-between gap-2">
-              <h2 id="overview-budgets" className="m-0 text-sm font-medium text-slate-300">
+              <h2 id="overview-budgets" className={CARD_TITLE_CLASS}>
                 Presupuestos
               </h2>
               <div className="flex items-center gap-2">
@@ -208,7 +218,7 @@ export function ExpensesOverview() {
                         <button
                           type="button"
                           aria-label={`Eliminar presupuesto de ${name}`}
-                          className="rounded p-1 text-slate-400 transition-colors hover:bg-red-950 hover:text-red-300"
+                          className="-my-1 rounded p-2 leading-none text-slate-400 transition-colors hover:bg-red-950 hover:text-red-300"
                           onClick={() => setDialog({ deleteId: p.budget.id })}
                         >
                           <span aria-hidden="true">×</span>
@@ -218,6 +228,10 @@ export function ExpensesOverview() {
                   })}
                 </ul>
               </div>
+            ) : progress.isError ? (
+              <p role="alert" className="m-0 rounded-md border border-red-800 bg-red-950/60 px-4 py-3 text-sm text-red-200">
+                No se pudieron cargar los presupuestos. Inténtalo de nuevo más tarde.
+              </p>
             ) : (
               <p className="m-0 rounded-md border border-dashed border-slate-600 px-4 py-8 text-center text-sm text-slate-400">
                 Aún no hay presupuestos vigentes. Usa «+ añadir» para crear el primero.

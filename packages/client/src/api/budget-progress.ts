@@ -1,7 +1,7 @@
 // Avance de los presupuestos vigentes: cuánto se lleva gastado en la categoría dentro del propio
 // periodo de cada presupuesto. Alimenta las tarjetas «Dinero restante» y «Presupuestos».
 
-import { useQueries } from '@tanstack/react-query';
+import { keepPreviousData, useQueries } from '@tanstack/react-query';
 import type { Budget, Money } from '@expense-tracker/shared';
 
 import { apiClient } from './api-client.js';
@@ -32,12 +32,16 @@ export function useBudgetProgress(today: string, enabled: boolean): BudgetProgre
         queryKey: queryKeys.summaryByCategory(period),
         queryFn: () => apiClient.getSummaryByCategory(period),
         enabled,
+        // Al cambiar de presupuesto o periodo se conserva lo anterior, sin parpadeo ni reinicio de animaciones.
+        placeholderData: keepPreviousData,
       };
     }),
   });
 
   const isError = budgets.isError || spending.some((q) => q.isError);
-  const isPending = enabled && (budgets.isPending || spending.some((q) => q.isPending));
+  // Solo la carga inicial cuenta como «pendiente»: un refetch o un presupuesto nuevo no vacía las tarjetas.
+  const isPending =
+    enabled && ((budgets.data === undefined && budgets.isPending) || spending.some((q) => q.data === undefined && q.isPending));
   const items = active.map((budget, i) => ({
     budget,
     spent: spending[i]?.data?.find((s) => s.categoryId === budget.categoryId)?.subtotal ?? 0,

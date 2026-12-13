@@ -240,7 +240,7 @@ export function ExpenseForm({ expense, onSaved, onCancel, layout = 'default', re
         {renderErrors('date')}
       </div>
 
-      <div className={card ? 'sm:col-span-2 lg:col-span-4' : 'sm:col-span-3'}>
+      <div className={card ? 'order-last sm:col-span-2 lg:col-span-4' : 'sm:col-span-3'}>
         <label htmlFor={`${uid}-description`} className={LABEL_CLASS}>Descripción (opcional)</label>
         <Textarea
           id={`${uid}-description`}
@@ -254,14 +254,14 @@ export function ExpenseForm({ expense, onSaved, onCancel, layout = 'default', re
       </div>
 
       {generalErrors.length > 0 && (
-        <div role="alert" className={`${ERROR_BOX_CLASS} sm:col-span-3`}>
+        <div role="alert" className={`${ERROR_BOX_CLASS} ${card ? 'order-last sm:col-span-2 lg:col-span-4' : 'sm:col-span-3'}`}>
           {generalErrors.map((m) => (
             <p key={m}>{m}</p>
           ))}
         </div>
       )}
 
-      <div className={card ? 'flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-4' : 'flex flex-wrap gap-2 sm:col-span-3'}>
+      <div className={card ? 'flex flex-wrap items-center gap-3 lg:mt-6' : 'flex flex-wrap gap-2 sm:col-span-3'}>
         <Button type="submit" variant="primary" disabled={saving}>
           {saving
             ? card

@@ -3,6 +3,8 @@
 import { motion, useReducedMotion } from 'motion/react';
 
 export interface Bar {
+  /** Identificador estable de la barra (la etiqueta puede repetirse mientras cargan los nombres). */
+  key: string;
   label: string;
   /** Valor de la barra (lo gastado). */
   value: number;
@@ -23,7 +25,7 @@ export function BarChart({ bars, title }: { bars: Bar[]; title: string }) {
         const ratio = bar.max <= 0 ? 0 : Math.min(bar.value / bar.max, 1);
         const over = bar.max > 0 && bar.value > bar.max;
         return (
-          <li key={bar.label} className="flex min-w-0 flex-1 flex-col items-center gap-2">
+          <li key={bar.key} className="flex min-w-0 flex-1 flex-col items-center gap-2">
             <span className="sr-only">{bar.description}</span>
             <span aria-hidden="true" className={`text-xs font-semibold tabular-nums ${over ? 'text-rose-300' : 'text-slate-200'}`}>
               {bar.valueLabel}
@@ -37,7 +39,7 @@ export function BarChart({ bars, title }: { bars: Bar[]; title: string }) {
                 style={{ backgroundColor: over ? '#fb7185' : bar.color, originY: 1 }}
                 initial={reduce ? false : { height: '0%' }}
                 animate={{ height: `${String(Math.max(ratio * 100, ratio > 0 ? 3 : 0))}%` }}
-                transition={{ duration: 0.8, delay: 0.15 + i * 0.1, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: 0.6, delay: 0.15 + Math.min(i, 5) * 0.08, ease: [0.22, 1, 0.36, 1] }}
               />
             </div>
             <span aria-hidden="true" className="w-full truncate text-center text-xs text-slate-300">

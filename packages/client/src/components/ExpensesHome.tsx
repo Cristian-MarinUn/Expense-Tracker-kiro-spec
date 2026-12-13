@@ -13,11 +13,11 @@ import { Button, Dialog } from './ui/index.js';
 export function ExpensesHome() {
   const [viewing, setViewing] = useState(false);
   return (
-    <div>
+    <div className="space-y-4">
       <SubmitExpenseCard />
       <ExpensesOverview />
       <SavingsCard />
-      <div className="text-center">
+      <div className="pt-2 text-center">
         <Button className="px-8" onClick={() => setViewing(true)}>
           Ver gastos
         </Button>

@@ -73,6 +73,11 @@ export const FIELD_ERROR_CLASS = 'mt-1 text-sm text-red-300';
 /** Contenedor de lista de mensajes de error. */
 export const ERROR_BOX_CLASS = 'mt-1 space-y-0.5 text-sm text-red-300 [&>p]:m-0';
 
+/** Tarjeta de la pantalla principal de Gastos (fondo, borde y sombra comunes). */
+export const CARD_CLASS = 'rounded-2xl border border-slate-700/70 bg-slate-900/70 p-5 shadow-lg shadow-black/20 ring-1 ring-white/5';
+/** Título de tarjeta de la pantalla principal de Gastos. */
+export const CARD_TITLE_CLASS = 'm-0 text-base font-semibold text-slate-100';
+
 export const PAGE_TITLE_CLASS = 'mb-4 text-xl font-semibold tracking-tight text-slate-50';
 export const SECTION_TITLE_CLASS = 'mb-2 text-base font-semibold text-slate-100';
 export const EMPTY_CLASS = 'rounded-md border border-dashed border-slate-600 bg-slate-800/30 px-4 py-8 text-center text-sm text-slate-400';

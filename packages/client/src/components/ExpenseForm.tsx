@@ -1,4 +1,5 @@
 // Formulario de alta/edición de gasto con validación en vivo (Req 1, 2).
+import { motion } from 'motion/react';
 import { useMemo, useState, type FormEvent } from 'react';
 import {
   ErrorCode,
@@ -138,41 +139,20 @@ export function ExpenseForm({ expense, onSaved, onCancel }: ExpenseFormProps) {
   }
 
   return (
-    <form
+    <motion.form
       onSubmit={handleSubmit}
       noValidate
       aria-label={isEdit ? 'Editar gasto' : 'Nuevo gasto'}
-      className="mb-6 grid gap-4 rounded-lg border border-slate-700 bg-slate-800/40 p-4 sm:grid-cols-2"
+      className="mb-6 grid gap-4 rounded-2xl border border-slate-700/70 bg-slate-800/40 p-5 shadow-lg shadow-black/20 ring-1 ring-white/5 sm:grid-cols-3"
+      initial={{ opacity: 0, y: -10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
     >
-      <div>
-        <label htmlFor="expense-amount" className={LABEL_CLASS}>Monto</label>
-        <Input
-          id="expense-amount"
-          type="text"
-          inputMode="decimal"
-          value={amount}
-          onChange={(e) => edit('amount', setAmount, e.target.value)}
-          onBlur={() => setTouched((t) => ({ ...t, amount: true }))}
-          {...ariaProps('amount')}
-        />
-        {renderErrors('amount')}
-      </div>
+      <h3 className="m-0 text-base font-semibold text-slate-50 sm:col-span-3">
+        {isEdit ? 'Editar gasto' : 'Registrar gasto'}
+      </h3>
 
       <div>
-        <label htmlFor="expense-date" className={LABEL_CLASS}>Fecha</label>
-        <Input
-          id="expense-date"
-          type="date"
-          value={date}
-          max={browserClock.today()}
-          onChange={(e) => edit('date', setDate, e.target.value)}
-          onBlur={() => setTouched((t) => ({ ...t, date: true }))}
-          {...ariaProps('date')}
-        />
-        {renderErrors('date')}
-      </div>
-
-      <div className="sm:col-span-2">
         <label htmlFor="expense-categoryId" className={LABEL_CLASS}>Categoría</label>
         <Select
           id="expense-categoryId"
@@ -191,7 +171,46 @@ export function ExpenseForm({ expense, onSaved, onCancel }: ExpenseFormProps) {
         {renderErrors('categoryId')}
       </div>
 
-      <div className="sm:col-span-2">
+      <div>
+        <label htmlFor="expense-amount" className={LABEL_CLASS}>Monto</label>
+        <div className="relative">
+        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-medium text-slate-400">$</span>
+        <Input
+          id="expense-amount"
+          type="text"
+          inputMode="decimal"
+          className="pl-7"
+          value={amount}
+          onChange={(e) => edit('amount', setAmount, e.target.value)}
+          onBlur={() => setTouched((t) => ({ ...t, amount: true }))}
+          {...ariaProps('amount')}
+        />
+        </div>
+        {renderErrors('amount')}
+      </div>
+
+      <div>
+        <label htmlFor="expense-date" className={LABEL_CLASS}>Fecha</label>
+        <div className="relative">
+        <svg aria-hidden="true" viewBox="0 0 20 20" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 fill-none stroke-slate-400" strokeWidth="1.6">
+          <rect x="3" y="4.5" width="14" height="12" rx="2" />
+          <path d="M3 8.5h14M7 3v3M13 3v3" strokeLinecap="round" />
+        </svg>
+        <Input
+          id="expense-date"
+          type="date"
+          className="pl-9"
+          value={date}
+          max={browserClock.today()}
+          onChange={(e) => edit('date', setDate, e.target.value)}
+          onBlur={() => setTouched((t) => ({ ...t, date: true }))}
+          {...ariaProps('date')}
+        />
+        </div>
+        {renderErrors('date')}
+      </div>
+
+      <div className="sm:col-span-3">
         <label htmlFor="expense-description" className={LABEL_CLASS}>Descripción (opcional)</label>
         <Textarea
           id="expense-description"
@@ -204,14 +223,14 @@ export function ExpenseForm({ expense, onSaved, onCancel }: ExpenseFormProps) {
       </div>
 
       {generalErrors.length > 0 && (
-        <div role="alert" className={`${ERROR_BOX_CLASS} sm:col-span-2`}>
+        <div role="alert" className={`${ERROR_BOX_CLASS} sm:col-span-3`}>
           {generalErrors.map((m) => (
             <p key={m}>{m}</p>
           ))}
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2 sm:col-span-2">
+      <div className="flex flex-wrap gap-2 sm:col-span-3">
         <Button type="submit" variant="primary" disabled={saving}>
           {saving ? 'Guardando…' : isEdit ? 'Guardar cambios' : 'Agregar gasto'}
         </Button>
@@ -221,6 +240,6 @@ export function ExpenseForm({ expense, onSaved, onCancel }: ExpenseFormProps) {
           </Button>
         )}
       </div>
-    </form>
+    </motion.form>
   );
 }

@@ -10,6 +10,7 @@ import {
 
 import { apiErrorMessages, useCategories, useExpenses } from '../api/index.js';
 import { useDebouncedValue } from '../useDebouncedValue.js';
+import { formatCop } from '../viz/currency.js';
 import { DeleteConfirmDialog } from './DeleteConfirmDialog.js';
 import { ExpenseForm } from './ExpenseForm.js';
 import {
@@ -175,12 +176,12 @@ export function ExpenseListView() {
               </thead>
               <tbody className="divide-y divide-slate-800">
                 {list.map((expense) => (
-                  <tr key={expense.id} className="hover:bg-slate-800/60">
+                  <tr key={expense.id} className="animate-row-in transition-colors hover:bg-slate-800/60">
                     <td className="whitespace-nowrap px-4 py-3">{expense.date}</td>
                     <td className="px-4 py-3">{nameOf(expense.categoryId)}</td>
                     <td className="px-4 py-3 text-slate-300">{expense.description}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums">
-                      {formatCents(expense.amount)}
+                      {formatCop(expense.amount)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
                       <Button

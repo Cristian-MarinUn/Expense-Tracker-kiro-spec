@@ -29,3 +29,30 @@
     @apply bg-indigo-500/40;
   }
 }
+
+@theme {
+  --animate-row-in: row-in 0.35s ease-out both;
+
+  @keyframes row-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+/* Quien pide «reducir movimiento» no recibe animaciones de entrada ni transiciones largas. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

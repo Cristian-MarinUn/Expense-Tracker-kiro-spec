@@ -30,8 +30,8 @@ describe('ExpenseListView', () => {
     await screen.findByText('Cena');
     await screen.findByRole('cell', { name: 'Comida' });
     expect(rows()).toEqual([
-      ['2025-06-12', 'Comida', 'Cena', '30.00'],
-      ['2025-06-10', 'General', 'Café', '12.50'],
+      ['2025-06-12', 'Comida', 'Cena', '$ 30 cop'],
+      ['2025-06-10', 'General', 'Café', '$ 12,50 cop'],
     ]);
   });
 

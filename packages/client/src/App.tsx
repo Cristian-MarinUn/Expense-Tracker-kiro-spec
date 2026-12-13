@@ -1,3 +1,4 @@
+import { MotionConfig, motion } from 'motion/react';
 import { useState, type KeyboardEvent } from 'react';
 
 import { useConfig, useLogout, useMe, useSessionExpiry, useStatus, type AuthUser } from './api/index.js';
@@ -5,6 +6,7 @@ import { AuthScreen } from './components/AuthScreen.js';
 import { BudgetManagerView } from './components/BudgetManagerView.js';
 import { CategoryManagerView } from './components/CategoryManagerView.js';
 import { ExpenseListView } from './components/ExpenseListView.js';
+import { ExpensesOverview } from './components/ExpensesOverview.js';
 import { Button, EMPTY_CLASS } from './components/ui/index.js';
 import { SummaryPanel } from './components/SummaryPanel.js';
 
@@ -27,7 +29,12 @@ const MAIN_SECTIONS: { id: MainSection; label: string }[] = [
 function PanelContent({ tab }: { tab: TabId }) {
   switch (tab) {
     case 'expenses':
-      return <ExpenseListView />;
+      return (
+        <>
+          <ExpensesOverview />
+          <ExpenseListView />
+        </>
+      );
     case 'summary':
       return <SummaryPanel />;
     case 'categories':
@@ -87,38 +94,53 @@ function AppContent({ user }: { user: AuthUser }) {
   const noticeError = `${noticeBase} border-red-800 bg-red-950/60 text-red-200`;
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
       <header className="mb-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-100">Seguidor de Gastos</h1>
-          <div className="flex items-center gap-2 text-sm text-slate-300">
-            <span>{user.email}</span>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={logout.isPending}
-              onClick={() => {
-                logout.mutate();
-              }}
-            >
-              Salir
-            </Button>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+          <h1 className="bg-gradient-to-r from-white to-indigo-300 bg-clip-text text-2xl font-bold tracking-tight text-transparent sm:text-3xl">
+            Daily Expense Tracker
+          </h1>
+          <div role="group" aria-label="Sección principal" className="flex rounded-full bg-slate-900 p-1 ring-1 ring-slate-700">
+            {MAIN_SECTIONS.map((section) => {
+              const active = mainSection === section.id;
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  aria-pressed={active}
+                  className={`relative rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+                    active ? 'text-white' : 'text-slate-300 hover:text-white'
+                  }`}
+                  onClick={() => {
+                    setMainSection(section.id);
+                  }}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="main-section-pill"
+                      className="absolute inset-0 rounded-full bg-indigo-600"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                    />
+                  )}
+                  <span className="relative">{section.label}</span>
+                </button>
+              );
+            })}
           </div>
-          <div role="group" aria-label="Sección principal" className="flex gap-2">
-            {MAIN_SECTIONS.map((section) => (
-              <Button
-                key={section.id}
-                variant={mainSection === section.id ? 'primary' : 'secondary'}
-                size="sm"
-                aria-pressed={mainSection === section.id}
-                onClick={() => {
-                  setMainSection(section.id);
-                }}
-              >
-                {section.label}
-              </Button>
-            ))}
-          </div>
+        </div>
+        <div className="mb-3 flex items-center justify-end gap-2 text-sm text-slate-300">
+          <span className="truncate">{user.email}</span>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={logout.isPending}
+            onClick={() => {
+              logout.mutate();
+            }}
+          >
+            Salir
+          </Button>
         </div>
         {mainSection === 'expenses' && (
         <nav aria-label="Secciones">
@@ -194,5 +216,6 @@ function AppContent({ user }: { user: AuthUser }) {
         )}
       </main>
     </div>
+    </MotionConfig>
   );
 }

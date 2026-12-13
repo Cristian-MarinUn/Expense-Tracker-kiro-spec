@@ -1,5 +1,5 @@
 // Tarea 13.2. Requirements: 8.5, 7.1
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ErrorCode, errorMessage } from '@expense-tracker/shared';
 import { App } from '../src/App.js';
@@ -67,4 +67,22 @@ describe('App', () => {
     expect(screen.getByText('La sección de ingresos estará disponible próximamente.')).toBeTruthy();
     expect(screen.queryByRole('tablist')).toBeNull();
   });
-});
+
+  it('muestra el título, el selector Gastos | Ingresos y la vista general sobre el listado', async () => {
+    mockApi({
+      'GET /api/status': () => ({ status: 200, body: { dataLoadError: null } }),
+      'GET /api/me': () => ({ status: 200, body: { id: 'u-1', email: 'ana@example.com' } }),
+      'GET /api/config': () => ({ status: 200, body: { budgetsEnabled: false } }),
+      'GET /api/categories': () => ({ status: 200, body: [SEED] }),
+      'GET /api/expenses': () => ({ status: 200, body: [] }),
+      'GET /api/summary/total': () => ({ status: 200, body: { total: '0.00' } }),
+      'GET /api/summary/by-category': () => ({ status: 200, body: [] }),
+    });
+    renderWithClient(<App />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Daily Expense Tracker' })).toBeTruthy();
+    const group = screen.getByRole('group', { name: 'Sección principal' });
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Gastos', 'Ingresos']);
+    expect(await screen.findByRole('heading', { name: 'Gastado este mes' })).toBeTruthy();
+    expect(screen.getByText('Aún no hay gastos registrados.')).toBeTruthy();
+  });
+});

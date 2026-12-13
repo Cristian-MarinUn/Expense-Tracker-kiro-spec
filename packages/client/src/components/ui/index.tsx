@@ -12,9 +12,9 @@ type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'dangerGhost
 type ButtonSize = 'md' | 'sm';
 
 const BUTTON_BASE =
-  'inline-flex items-center justify-center gap-1 rounded-md font-medium transition-colors disabled:opacity-60';
+  'inline-flex items-center justify-center gap-1 rounded-md font-medium transition duration-150 enabled:active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:opacity-60';
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-indigo-600 text-white shadow-sm hover:bg-indigo-700 disabled:hover:bg-indigo-600',
+  primary: 'bg-indigo-600 text-white shadow-sm hover:bg-indigo-500 hover:shadow-md hover:shadow-indigo-500/25 disabled:hover:bg-indigo-600 disabled:hover:shadow-none',
   secondary:
     'border border-slate-500 bg-slate-800 text-slate-100 shadow-sm hover:bg-slate-700 disabled:hover:bg-slate-800',
   danger: 'bg-red-600 text-white shadow-sm hover:bg-red-700 disabled:hover:bg-red-600',

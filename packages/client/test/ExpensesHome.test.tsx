@@ -269,7 +269,7 @@ describe('presupuestos', () => {
         return { status: 201, body: budget('b-9', 'cat-9', '90.00') };
       },
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Añadir presupuesto' }));
+    fireEvent.click(await screen.findByRole('button', { name: '+ añadir presupuesto' }));
     const d = await screen.findByRole('dialog', { name: 'Añadir presupuesto' });
     fireEvent.change(within(d).getByLabelText('Ingrese el nombre'), { target: { value: 'Ropa' } });
     expect(within(d).getByText('Se creará la categoría «Ropa».')).toBeTruthy();
@@ -285,7 +285,7 @@ describe('presupuestos', () => {
     const api = setup({
       'POST /api/budgets': () => ({ status: 201, body: budget('b-3', SEED.id, '40.00') }),
     }, []);
-    fireEvent.click(await screen.findByRole('button', { name: 'Añadir presupuesto' }));
+    fireEvent.click(await screen.findByRole('button', { name: '+ añadir presupuesto' }));
     const d = await screen.findByRole('dialog', { name: 'Añadir presupuesto' });
     await flush();
     fireEvent.change(within(d).getByLabelText('Ingrese el nombre'), { target: { value: ' comida ' } });
@@ -301,7 +301,7 @@ describe('presupuestos', () => {
     setup({
       'POST /api/budgets': () => domainErrors(409, { code: 'BUDGET_DUPLICATE', message: 'Ya existe un presupuesto para esa categoría y periodo.' }),
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Añadir presupuesto' }));
+    fireEvent.click(await screen.findByRole('button', { name: '+ añadir presupuesto' }));
     const d = await screen.findByRole('dialog', { name: 'Añadir presupuesto' });
     await flush();
     fireEvent.change(within(d).getByLabelText('Ingrese el nombre'), { target: { value: 'Comida' } });
@@ -365,13 +365,13 @@ describe('presupuestos', () => {
   it('sin presupuestos vigentes invita a crear el primero', async () => {
     setup({}, []);
     expect(await screen.findByText(/Aún no hay presupuestos vigentes/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Añadir presupuesto' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '+ añadir presupuesto' })).toBeTruthy();
   });
 
   it('con los presupuestos desactivados no hay tarjeta de presupuestos', async () => {
     setup({ 'GET /api/config': () => ({ status: 200, body: { budgetsEnabled: false } }) });
     await screen.findByRole('heading', { name: 'Gastado este mes' });
-    expect(screen.queryByRole('button', { name: 'Añadir presupuesto' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '+ añadir presupuesto' })).toBeNull();
   });
 });
 
@@ -408,7 +408,7 @@ describe('robustez', () => {
       },
       'POST /api/budgets': () => ({ status: 201, body: budget('b-9', 'cat-9', '50.00') }),
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Añadir presupuesto' }));
+    fireEvent.click(await screen.findByRole('button', { name: '+ añadir presupuesto' }));
     const d = await screen.findByRole('dialog', { name: 'Añadir presupuesto' });
     fireEvent.change(within(d).getByLabelText('Ingrese el nombre'), { target: { value: 'Ocio' } });
     fireEvent.change(within(d).getByLabelText('Monto límite'), { target: { value: '50' } });
@@ -422,3 +422,28 @@ describe('robustez', () => {
   });
 });
 
+
+describe('foco', () => {
+  it('al editar desde «Ver gastos» el foco pasa al formulario y vuelve a la fila al cancelar', async () => {
+    setup();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver gastos' }));
+    const d = await screen.findByRole('dialog', { name: 'Gastos registrados' });
+    const editButton = await within(d).findByRole('button', { name: /Editar gasto del 2025-06-12/ });
+    fireEvent.click(editButton);
+    const form = await within(d).findByRole('form', { name: 'Editar gasto' });
+    await waitFor(() => expect(form.parentElement?.contains(document.activeElement)).toBe(true));
+    fireEvent.click(within(d).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(document.activeElement).toBe(within(d).getByRole('button', { name: /Editar gasto del 2025-06-12/ })));
+  });
+
+  it('si el foco se pierde (elemento borrado), Tab lo devuelve al diálogo en vez de salir de él', async () => {
+    setup();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver gastos' }));
+    const d = await screen.findByRole('dialog', { name: 'Gastos registrados' });
+    await within(d).findByRole('table');
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(d.contains(document.activeElement)).toBe(true);
+  });
+});

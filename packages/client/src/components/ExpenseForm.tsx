@@ -273,11 +273,10 @@ export function ExpenseForm({ expense, onSaved, onCancel, layout = 'default', re
                 ? 'Guardar cambios'
                 : 'Agregar gasto'}
         </Button>
-        {justSaved && (
-          <p role="status" className="m-0 text-sm font-medium text-emerald-300">
-            Gasto registrado.
-          </p>
-        )}
+        {/* El contenedor de estado existe siempre: solo cambia su texto, para que se anuncie. */}
+        <p role="status" className="m-0 text-sm font-medium text-emerald-300">
+          {justSaved ? 'Gasto registrado.' : ''}
+        </p>
         {onCancel && (
           <Button variant="secondary" onClick={onCancel} disabled={saving}>
             Cancelar

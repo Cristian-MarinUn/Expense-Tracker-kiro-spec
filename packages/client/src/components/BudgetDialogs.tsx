@@ -40,7 +40,7 @@ function Remaining({ limit, spent }: { limit: string; spent: Money }) {
   if (limit.trim() === '' || !parsed.ok) return null;
   const remaining = parsed.value - spent;
   return (
-    <p role="status" className={`m-0 text-sm font-semibold tabular-nums ${remaining < 0 ? 'text-rose-300' : 'text-emerald-300'}`}>
+    <p className={`m-0 text-sm font-semibold tabular-nums ${remaining < 0 ? 'text-rose-300' : 'text-emerald-300'}`}>
       Restante {formatCop(remaining)}
     </p>
   );
@@ -122,7 +122,7 @@ export function BudgetEditDialog({ today, items, monthSpent, onClose }: BudgetEd
   }
 
   return (
-    <Dialog title="Editar presupuesto" size="md" onClose={onClose}>
+    <Dialog title="Editar presupuesto" size="md" onClose={onClose} dismissible={!saving}>
       <form onSubmit={submit} noValidate aria-label="Editar presupuesto" className="space-y-4">
         <div>
           <label htmlFor="budget-edit-category" className={LABEL_CLASS}>Categoría</label>
@@ -216,7 +216,7 @@ export function BudgetAddDialog({ today, monthSpent, onClose }: BudgetAddDialogP
   }
 
   return (
-    <Dialog title="Añadir presupuesto" size="md" onClose={saving ? () => undefined : onClose}>
+    <Dialog title="Añadir presupuesto" size="md" onClose={onClose} dismissible={!saving}>
       <form onSubmit={(e) => void submit(e)} noValidate aria-label="Añadir presupuesto" className="space-y-4">
         <div>
           <label htmlFor="budget-add-name" className={LABEL_CLASS}>Ingrese el nombre</label>
@@ -275,7 +275,7 @@ export function DeleteBudgetDialog({ budget, categoryName, onClose }: DeleteBudg
   const mutation = useDeleteBudget();
   const errors = mutation.isError ? apiErrorMessages(mutation.error) : [];
   return (
-    <Dialog title="Eliminar presupuesto" size="md" onClose={onClose}>
+    <Dialog title="Eliminar presupuesto" size="md" onClose={onClose} dismissible={!mutation.isPending}>
       <p className="mb-4 text-sm text-slate-300">
         ¿Desea eliminar el presupuesto de <strong className="text-slate-100">{categoryName}</strong> ({formatCop(budget.limit)})?
         Los gastos no se borran.

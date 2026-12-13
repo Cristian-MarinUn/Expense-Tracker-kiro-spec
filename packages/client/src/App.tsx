@@ -92,7 +92,7 @@ function AppContent({ user }: { user: AuthUser }) {
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
       <header className="mb-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-          <h1 className="bg-gradient-to-r from-white to-indigo-300 bg-clip-text text-2xl font-bold tracking-tight text-transparent sm:text-3xl">
+          <h1 lang="en" className="bg-gradient-to-r from-white to-indigo-300 bg-clip-text text-2xl font-bold tracking-tight text-transparent sm:text-3xl">
             Daily Expense Tracker
           </h1>
           <div role="group" aria-label="Sección principal" className="flex rounded-full bg-slate-900 p-1 ring-1 ring-slate-700">

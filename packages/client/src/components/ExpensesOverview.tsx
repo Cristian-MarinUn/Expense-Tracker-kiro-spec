@@ -126,7 +126,7 @@ export function ExpensesOverview() {
           />
           {segments.length > 0 && (
             <ul aria-label="Gasto del mes por categoría" className="m-0 mt-3 list-none space-y-1 p-0 text-sm text-slate-300">
-              {segments.slice(0, 4).map((s) => (
+              {segments.map((s) => (
                 <li key={s.label} className="flex items-center gap-2">
                   <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.color }} />
                   <span className="truncate">{s.label}</span>
@@ -186,7 +186,7 @@ export function ExpensesOverview() {
                 <Button
                   variant="secondary"
                   size="sm"
-                  aria-label="Añadir presupuesto"
+                  aria-label="+ añadir presupuesto"
                   className="rounded-full"
                   onClick={() => setDialog('add')}
                 >

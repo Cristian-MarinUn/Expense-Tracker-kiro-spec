@@ -94,7 +94,7 @@ export function SubmitExpenseCard() {
         className={CARD_CLASS}
       >
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 id="submit-expense-title" className={CARD_TITLE_CLASS}>
+          <h2 id="submit-expense-title" lang="en" className={CARD_TITLE_CLASS}>
             Submit Expense
           </h2>
           <Button variant="ghost" size="sm" aria-label="Editar un gasto" onClick={() => setPicking(true)}>

@@ -1,6 +1,6 @@
 // Listado de gastos con filtros, búsqueda y acciones de alta/edición/borrado (Req 5.1–5.7).
 
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   formatCents,
@@ -41,6 +41,20 @@ export function ExpenseListView() {
   // El campo responde al instante, pero la consulta (y su validación) espera a que se deje de escribir.
   const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
   const [editing, setEditing] = useState<Editing>(null);
+  const editBoxRef = useRef<HTMLDivElement>(null);
+  const lastEditedId = useRef<string | null>(null);
+
+  // Al abrir la edición el foco pasa al formulario; al cerrarla vuelve al botón «Editar» de su fila.
+  useEffect(() => {
+    if (editing) {
+      lastEditedId.current = editing.expense.id;
+      editBoxRef.current?.focus();
+    } else if (lastEditedId.current !== null) {
+      const id = lastEditedId.current;
+      lastEditedId.current = null;
+      document.querySelector<HTMLElement>(`[data-edit-id="${id}"]`)?.focus();
+    }
+  }, [editing]);
   const [deleting, setDeleting] = useState<Expense | null>(null);
 
   const draft: ExpenseFilter = useMemo(() => {
@@ -87,11 +101,13 @@ export function ExpenseListView() {
       <h2 id={ids.cat + '-title'} className="sr-only">Gastos</h2>
 
       {editing && (
-        <ExpenseForm
-          expense={editing.expense}
-          onSaved={() => setEditing(null)}
-          onCancel={() => setEditing(null)}
-        />
+        <div ref={editBoxRef} tabIndex={-1} className="outline-none">
+          <ExpenseForm
+            expense={editing.expense}
+            onSaved={() => setEditing(null)}
+            onCancel={() => setEditing(null)}
+          />
+        </div>
       )}
 
       <form
@@ -182,6 +198,7 @@ export function ExpenseListView() {
                       <Button
                         variant="ghost"
                         size="sm"
+                        data-edit-id={expense.id}
                         aria-label={`Editar gasto del ${expense.date} por ${formatCents(expense.amount)}`}
                         onClick={() => setEditing({ kind: 'edit', expense })}
                       >

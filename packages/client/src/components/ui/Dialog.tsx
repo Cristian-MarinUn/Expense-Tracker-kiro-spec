@@ -16,13 +16,17 @@ export interface DialogProps {
   onClose: () => void;
   children: ReactNode;
   size?: keyof typeof SIZES;
+  /** `false` mientras hay una operación en curso: Escape y el clic fuera no cierran. */
+  dismissible?: boolean;
 }
 
 /** Diálogos abiertos a la vez: el fondo solo recupera su desplazamiento cuando se cierra el último. */
 let openDialogs = 0;
 let savedOverflow = '';
+/** Paneles abiertos, de abajo arriba: solo el último reacciona al Tab cuando el foco se perdió. */
+const panelStack: HTMLElement[] = [];
 
-export function Dialog({ title, onClose, children, size = 'lg' }: DialogProps) {
+export function Dialog({ title, onClose, children, size = 'lg', dismissible = true }: DialogProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion() === true;
@@ -33,11 +37,29 @@ export function Dialog({ title, onClose, children, size = 'lg' }: DialogProps) {
     if (openDialogs === 0) savedOverflow = document.body.style.overflow;
     openDialogs += 1;
     document.body.style.overflow = 'hidden';
-    panelRef.current?.focus();
+    const panel = panelRef.current;
+    panel?.focus();
+    if (panel) panelStack.push(panel);
+
+    // Si el elemento enfocado desaparece (p. ej. la fila borrada), el foco cae en `body` y el
+    // siguiente Tab saldría del diálogo: se devuelve al panel.
+    const rescueFocus = (event: globalThis.KeyboardEvent): void => {
+      if (event.key !== 'Tab' || panelStack[panelStack.length - 1] !== panel) return;
+      const active = document.activeElement;
+      if (panel && (active === null || active === document.body)) {
+        event.preventDefault();
+        panel.focus();
+      }
+    };
+    document.addEventListener('keydown', rescueFocus);
     return () => {
+      document.removeEventListener('keydown', rescueFocus);
+      const index = panel ? panelStack.indexOf(panel) : -1;
+      if (index >= 0) panelStack.splice(index, 1);
       openDialogs -= 1;
       if (openDialogs === 0) document.body.style.overflow = savedOverflow;
-      if (previous instanceof HTMLElement) previous.focus();
+      // Si quien abrió el diálogo ya no existe (p. ej. una fila borrada), el foco se queda donde esté.
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
     };
   }, []);
 
@@ -47,7 +69,7 @@ export function Dialog({ title, onClose, children, size = 'lg' }: DialogProps) {
     if (!panel || !(event.target instanceof Node) || !panel.contains(event.target)) return;
     if (event.key === 'Escape') {
       event.stopPropagation();
-      onClose();
+      if (dismissible) onClose();
       return;
     }
     if (event.key !== 'Tab') return;
@@ -76,7 +98,7 @@ export function Dialog({ title, onClose, children, size = 'lg' }: DialogProps) {
       exit={{ opacity: 0 }}
       transition={{ duration: 0.18 }}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget && dismissible) onClose();
       }}
     >
       <motion.div

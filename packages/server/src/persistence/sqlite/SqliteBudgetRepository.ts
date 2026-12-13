@@ -39,16 +39,19 @@ function toParams(b: Budget) {
 }
 
 export class SqliteBudgetRepository implements BudgetRepository {
-  constructor(private readonly db: SqliteDatabase) {}
+  constructor(
+    private readonly db: SqliteDatabase,
+    private readonly userId: string,
+  ) {}
 
   insert(b: Budget): void {
     wrapSqlite('insert budget', () => {
       this.db
         .prepare(
-          `INSERT INTO budgets (${COLUMNS})
-           VALUES (@id, @limit_cents, @category_id, @period_type, @period_start, @period_end)`,
+          `INSERT INTO budgets (${COLUMNS}, user_id)
+           VALUES (@id, @limit_cents, @category_id, @period_type, @period_start, @period_end, @user_id)`,
         )
-        .run(toParams(b));
+        .run({ ...toParams(b), user_id: this.userId });
     });
   }
 
@@ -60,16 +63,16 @@ export class SqliteBudgetRepository implements BudgetRepository {
               SET id = @id, limit_cents = @limit_cents, category_id = @category_id,
                   period_type = @period_type, period_start = @period_start,
                   period_end = @period_end
-            WHERE id = @target_id`,
+            WHERE id = @target_id AND user_id = @user_id`,
         )
-        .run({ ...toParams(b), target_id: id });
+        .run({ ...toParams(b), target_id: id, user_id: this.userId });
       return info.changes > 0;
     });
   }
 
   deleteById(id: string): boolean {
     return wrapSqlite('delete budget', () => {
-      const info = this.db.prepare('DELETE FROM budgets WHERE id = ?').run(id);
+      const info = this.db.prepare('DELETE FROM budgets WHERE id = ? AND user_id = ?').run(id, this.userId);
       return info.changes > 0;
     });
   }
@@ -77,8 +80,8 @@ export class SqliteBudgetRepository implements BudgetRepository {
   findById(id: string): Budget | null {
     return wrapSqlite('find budget', () => {
       const row = this.db
-        .prepare(`SELECT ${COLUMNS} FROM budgets WHERE id = ?`)
-        .get(id) as BudgetRow | undefined;
+        .prepare(`SELECT ${COLUMNS} FROM budgets WHERE id = ? AND user_id = ?`)
+        .get(id, this.userId) as BudgetRow | undefined;
       return row ? toBudget(row) : null;
     });
   }
@@ -88,9 +91,9 @@ export class SqliteBudgetRepository implements BudgetRepository {
       const row = this.db
         .prepare(
           `SELECT ${COLUMNS} FROM budgets
-            WHERE category_id = ? AND period_start = ? AND period_end = ?`,
+            WHERE user_id = ? AND category_id = ? AND period_start = ? AND period_end = ?`,
         )
-        .get(categoryId, period.start, period.end) as BudgetRow | undefined;
+        .get(this.userId, categoryId, period.start, period.end) as BudgetRow | undefined;
       return row ? toBudget(row) : null;
     });
   }
@@ -98,8 +101,8 @@ export class SqliteBudgetRepository implements BudgetRepository {
   list(): Budget[] {
     return wrapSqlite('list budgets', () => {
       const rows = this.db
-        .prepare(`SELECT ${COLUMNS} FROM budgets ORDER BY period_start ASC, id ASC`)
-        .all() as BudgetRow[];
+        .prepare(`SELECT ${COLUMNS} FROM budgets WHERE user_id = ? ORDER BY period_start ASC, id ASC`)
+        .all(this.userId) as BudgetRow[];
       return rows.map(toBudget);
     });
   }
@@ -107,8 +110,8 @@ export class SqliteBudgetRepository implements BudgetRepository {
   countByCategory(categoryId: string): number {
     return wrapSqlite('count budgets by category', () => {
       const row = this.db
-        .prepare('SELECT COUNT(*) AS n FROM budgets WHERE category_id = ?')
-        .get(categoryId) as { n: number };
+        .prepare('SELECT COUNT(*) AS n FROM budgets WHERE category_id = ? AND user_id = ?')
+        .get(categoryId, this.userId) as { n: number };
       return row.n;
     });
   }

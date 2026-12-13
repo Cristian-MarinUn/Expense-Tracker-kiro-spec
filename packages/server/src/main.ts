@@ -1,9 +1,12 @@
 // Ejecutable: `node dist/main.js`. Arranca el servidor y cierra ordenadamente en SIGINT/SIGTERM.
 
+import { configWarnings, loadConfig } from './config.js';
 import { startServer } from './server.js';
 
 try {
-  const running = await startServer();
+  const config = loadConfig();
+  for (const warning of configWarnings(config, process.env.NODE_ENV)) console.warn(`[config] ${warning}`);
+  const running = await startServer(config);
   console.log(`Servidor escuchando en http://localhost:${running.port}`);
 
   const shutdown = (signal: string): void => {

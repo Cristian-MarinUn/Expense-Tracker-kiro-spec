@@ -1,0 +1,13 @@
+// Valor que sigue a `value` con retraso: solo cambia cuando `value` lleva `delayMs` sin cambiar.
+
+import { useEffect, useState } from 'react';
+
+export function useDebouncedValue<T>(value: T, delayMs: number): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    if (Object.is(value, debounced)) return;
+    const timer = setTimeout(() => setDebounced(value), delayMs);
+    return () => clearTimeout(timer);
+  }, [value, delayMs, debounced]);
+  return debounced;
+}

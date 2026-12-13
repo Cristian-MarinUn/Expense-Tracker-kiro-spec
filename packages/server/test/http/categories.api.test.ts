@@ -5,9 +5,9 @@ import { ErrorCode } from '@expense-tracker/shared';
 import { TODAY } from '../helpers/services.js';
 import { createTestApp } from '../helpers/app.js';
 
-let t: ReturnType<typeof createTestApp>;
-beforeEach(() => {
-  t = createTestApp();
+let t: Awaited<ReturnType<typeof createTestApp>>;
+beforeEach(async () => {
+  t = await createTestApp();
 });
 afterEach(() => t.close());
 

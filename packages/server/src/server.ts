@@ -5,12 +5,14 @@ import type { Server } from 'node:http';
 import type { Clock } from '@expense-tracker/shared';
 
 import { loadConfig, type ServerConfig } from './config.js';
+import { AuthService } from './auth/auth-service.js';
 import { BudgetService } from './domain/budget-service.js';
 import { CategoryService } from './domain/category-service.js';
 import { ExpenseService } from './domain/expense-service.js';
 import { SummaryService } from './domain/summary-service.js';
 import { createApp } from './http/app.js';
 import { bootstrapDatabase } from './persistence/bootstrap.js';
+import { BACKUP_INTERVAL_MS, startBackupScheduler } from './persistence/backup.js';
 import { SqliteBudgetRepository } from './persistence/sqlite/SqliteBudgetRepository.js';
 import { SqliteCategoryRepository } from './persistence/sqlite/SqliteCategoryRepository.js';
 import { SqliteExpenseRepository } from './persistence/sqlite/SqliteExpenseRepository.js';
@@ -42,46 +44,68 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
 
   const { db, dataLoadError } = bootstrapDatabase(config.dbPath);
 
-  const expenseRepo = new SqliteExpenseRepository(db);
-  const categoryRepo = new SqliteCategoryRepository(db);
-  const budgetRepo = new SqliteBudgetRepository(db);
   const transactions = new SqliteTransactionRunner(db);
   const clock = createSystemClock(config.timeZone);
+  const auth = new AuthService({ db, transactions });
 
   const app = createApp(
     {
-      expenses: new ExpenseService({
-        expenses: expenseRepo,
-        categories: categoryRepo,
-        transactions,
-        clock,
-      }),
-      categories: new CategoryService({
-        categories: categoryRepo,
-        expenses: expenseRepo,
-        budgets: budgetRepo,
-        transactions,
-      }),
-      summary: new SummaryService({ expenses: expenseRepo, categories: categoryRepo, clock }),
-      budgets: new BudgetService({
-        budgets: budgetRepo,
-        categories: categoryRepo,
-        expenses: expenseRepo,
-        transactions,
-      }),
+      auth,
+      forUser: (userId) => {
+        const expenses = new SqliteExpenseRepository(db, userId);
+        const categories = new SqliteCategoryRepository(db, userId);
+        const budgets = new SqliteBudgetRepository(db, userId);
+        return {
+          expenses: new ExpenseService({ expenses, categories, transactions, clock }),
+          categories: new CategoryService({ categories, expenses, budgets, transactions }),
+          summary: new SummaryService({ expenses, categories, clock }),
+          budgets: new BudgetService({ budgets, categories, expenses, transactions }),
+        };
+      },
       clock,
       ...(dataLoadError ? { dataLoadError } : {}),
     },
-    { budgetsEnabled: config.budgetsEnabled },
+    {
+      budgetsEnabled: config.budgetsEnabled,
+      cookieSecure: config.cookieSecure,
+      trustProxy: config.trustProxy,
+    },
+    { clientDir: config.clientDir },
   );
+
+  // Copia al arrancar y cada 24 h; las BD en memoria no se copian. Si los datos no pudieron
+  // cargarse (la BD actual es nueva y vacía), no se hacen copias: no deben pisar ni desplazar
+  // las copias buenas anteriores.
+  if (dataLoadError && config.dbPath !== ':memory:') {
+    console.error('[backup] Copias desactivadas en este arranque: los datos no pudieron cargarse.');
+  }
+  const backups =
+    config.dbPath === ':memory:' || dataLoadError
+      ? undefined
+      : startBackupScheduler({ db, dir: config.backupDir, keep: config.backupKeep });
+
+  // Sesiones caducadas que nadie volvió a presentar: se borran al arrancar y cada 24 h. Va aparte
+  // del temporizador de copias porque este no corre sin usuarios ni tras un error de carga.
+  const purgeSessions = (): void => {
+    try {
+      auth.purgeExpiredSessions();
+    } catch (error) {
+      console.error('[sesiones] No se pudieron borrar las sesiones caducadas', error);
+    }
+  };
+  purgeSessions();
+  const sessionPurgeTimer = setInterval(purgeSessions, BACKUP_INTERVAL_MS);
+  sessionPurgeTimer.unref();
 
   let server: Server;
   try {
     server = await new Promise<Server>((resolve, reject) => {
-      const s = app.listen(config.port, () => resolve(s));
+      const s = app.listen(config.port, config.host, () => resolve(s));
       s.once('error', reject);
     });
   } catch (err) {
+    clearInterval(sessionPurgeTimer);
+    await backups?.stop();
     db.close();
     throw err;
   }
@@ -92,15 +116,19 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
   let closing: Promise<void> | undefined;
   const close = (): Promise<void> => {
     closing ??= new Promise<void>((resolve, reject) => {
+      clearInterval(sessionPurgeTimer);
       server.close((err) => {
-        try {
-          db.close();
-        } catch (dbErr) {
-          reject(dbErr instanceof Error ? dbErr : new Error(String(dbErr)));
-          return;
-        }
-        if (err) reject(err);
-        else resolve();
+        // La BD no se cierra hasta que termine una copia en curso.
+        void (backups?.stop() ?? Promise.resolve()).then(() => {
+          try {
+            db.close();
+          } catch (dbErr) {
+            reject(dbErr instanceof Error ? dbErr : new Error(String(dbErr)));
+            return;
+          }
+          if (err) reject(err);
+          else resolve();
+        });
       });
       server.closeAllConnections();
     });

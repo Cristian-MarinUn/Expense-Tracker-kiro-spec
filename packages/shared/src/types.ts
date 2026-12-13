@@ -101,3 +101,13 @@ export interface ExpenseFilter {
   /** 1..100 caracteres; vacío equivale a sin filtro. */
   search?: string;
 }
+
+/** Tamaño de página por defecto y máximo del listado de gastos. */
+export const DEFAULT_PAGE_SIZE = 200;
+export const MAX_PAGE_SIZE = 500;
+
+/** Página de gastos: `nextCursor` es `null` en la última. */
+export interface ExpensePage {
+  items: Expense[];
+  nextCursor: string | null;
+}

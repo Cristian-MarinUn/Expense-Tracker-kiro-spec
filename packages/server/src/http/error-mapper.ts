@@ -70,7 +70,25 @@ export function createErrorMapper(
       sendDomainErrors(res, err.errors);
       return;
     }
+    // Errores del lector de cuerpos de Express (JSON malformado, demasiado grande, codificación).
+    const bodyError = bodyParserErrorCode(err);
+    if (bodyError) {
+      sendDomainErrors(res, [domainError(bodyError)]);
+      return;
+    }
     log(`[http] Error no previsto en ${req.method} ${req.originalUrl}`, err);
     res.status(500).json(internalErrorBody());
   };
+}
+
+/** Código de dominio para un error de `express.json()`, o `undefined` si no lo es. */
+function bodyParserErrorCode(err: unknown): ErrorCode | undefined {
+  if (typeof err !== 'object' || err === null) return undefined;
+  const { type, status } = err as { type?: unknown; status?: unknown };
+  if (type === 'entity.too.large') return ErrorCode.PAYLOAD_TOO_LARGE;
+  if (typeof type === 'string' && type.startsWith('entity.')) return ErrorCode.INVALID_JSON;
+  if (typeof type === 'string' && (type.startsWith('encoding.') || type.startsWith('charset.'))) {
+    return ErrorCode.INVALID_JSON;
+  }
+  return status === 400 && typeof type === 'string' ? ErrorCode.INVALID_JSON : undefined;
 }

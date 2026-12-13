@@ -9,6 +9,7 @@ import {
 } from '@expense-tracker/shared';
 
 import { apiErrorMessages, useCategories, useExpenses } from '../api/index.js';
+import { useDebouncedValue } from '../useDebouncedValue.js';
 import { DeleteConfirmDialog } from './DeleteConfirmDialog.js';
 import { ExpenseForm } from './ExpenseForm.js';
 import {
@@ -20,6 +21,9 @@ import {
   PAGE_TITLE_CLASS,
   Select,
 } from './ui/index.js';
+
+/** Espera tras la última tecla antes de consultar la búsqueda. */
+export const SEARCH_DEBOUNCE_MS = 275;
 
 export const NO_MATCHES_MESSAGE = 'No hay gastos que coincidan con los criterios aplicados.';
 
@@ -33,6 +37,8 @@ export function ExpenseListView() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [search, setSearch] = useState('');
+  // El campo responde al instante, pero la consulta (y su validación) espera a que se deje de escribir.
+  const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
   const [editing, setEditing] = useState<Editing>(null);
   const [deleting, setDeleting] = useState<Expense | null>(null);
 
@@ -41,9 +47,9 @@ export function ExpenseListView() {
     if (categoryId) f.categoryId = categoryId;
     if (dateFrom) f.dateFrom = dateFrom;
     if (dateTo) f.dateTo = dateTo;
-    if (search) f.search = search;
+    if (debouncedSearch) f.search = debouncedSearch;
     return f;
-  }, [categoryId, dateFrom, dateTo, search]);
+  }, [categoryId, dateFrom, dateTo, debouncedSearch]);
 
   const validation = useMemo(() => validateExpenseFilter(draft), [draft]);
   const filterErrors = validation.ok ? [] : validation.errors.map((e) => e.message);
@@ -57,12 +63,13 @@ export function ExpenseListView() {
 
   const query = useExpenses(appliedFilter);
 
-  // Último listado recibido, para conservarlo si una consulta falla.
+  // Último listado recibido (todas las páginas cargadas), para conservarlo si una consulta falla.
+  const received = useMemo(() => query.data?.pages.flatMap((p) => p.items), [query.data]);
   const [lastList, setLastList] = useState<Expense[]>([]);
-  if (query.data && !query.isPlaceholderData && query.data !== lastList) {
-    setLastList(query.data);
+  if (received && !query.isPlaceholderData && received !== lastList) {
+    setLastList(received);
   }
-  const list = query.data ?? lastList;
+  const list = received ?? lastList;
 
   const categoryNames = useMemo(
     () => new Map((categories.data ?? []).map((c) => [c.id, c.name])),
@@ -95,10 +102,10 @@ export function ExpenseListView() {
         role="search"
         aria-label="Filtros de gastos"
         onSubmit={(e) => e.preventDefault()}
-        className="mb-4 grid gap-3 rounded-lg bg-slate-50 p-4 ring-1 ring-slate-200 sm:grid-cols-2 lg:grid-cols-4"
+        className="mb-4 grid gap-3 rounded-lg bg-slate-800/50 p-4 ring-1 ring-slate-700 sm:grid-cols-2 lg:grid-cols-4"
       >
         <div>
-          <label htmlFor={ids.cat} className={LABEL_CLASS}>Categor�a</label>
+          <label htmlFor={ids.cat} className={LABEL_CLASS}>Categoría</label>
           <Select id={ids.cat} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
             <option value="">Todas</option>
             {(categories.data ?? []).map((c) => (
@@ -127,7 +134,7 @@ export function ExpenseListView() {
           />
         </div>
         <div>
-          <label htmlFor={ids.search} className={LABEL_CLASS}>Buscar en la descripci�n</label>
+          <label htmlFor={ids.search} className={LABEL_CLASS}>Buscar en la descripción</label>
           <Input
             id={ids.search}
             type="search"
@@ -139,7 +146,7 @@ export function ExpenseListView() {
       </form>
 
       {errors.length > 0 && (
-        <div role="alert" className={`${ERROR_BOX_CLASS} mb-3 rounded-md border border-red-200 bg-red-50 px-3 py-2`}>
+        <div role="alert" className={`${ERROR_BOX_CLASS} mb-3 rounded-md border border-red-800 bg-red-950/60 px-3 py-2`}>
           {errors.map((m) => (
             <p key={m}>{m}</p>
           ))}
@@ -148,30 +155,30 @@ export function ExpenseListView() {
 
       <div aria-busy={query.isFetching} className="aria-busy:opacity-70">
         {query.isPending && !query.data && lastList.length === 0 ? (
-          <p role="status" className={EMPTY_CLASS}>Cargando gastos�</p>
+          <p role="status" className={EMPTY_CLASS}>Cargando gastos…</p>
         ) : list.length === 0 ? (
           <p role="status" className={EMPTY_CLASS}>
-            {hasCriteria ? NO_MATCHES_MESSAGE : 'A�n no hay gastos registrados.'}
+            {hasCriteria ? NO_MATCHES_MESSAGE : 'Aún no hay gastos registrados.'}
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-lg ring-1 ring-slate-200">
+          <div className="overflow-x-auto rounded-lg ring-1 ring-slate-700">
             <table className="w-full min-w-[40rem] border-collapse text-sm">
               <caption className="sr-only">Listado de gastos</caption>
-              <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+              <thead className="bg-slate-800/50 text-left text-xs font-semibold uppercase tracking-wide text-slate-300">
                 <tr>
                   <th scope="col" className="px-4 py-3">Fecha</th>
-                  <th scope="col" className="px-4 py-3">Categor�a</th>
-                  <th scope="col" className="px-4 py-3">Descripci�n</th>
+                  <th scope="col" className="px-4 py-3">Categoría</th>
+                  <th scope="col" className="px-4 py-3">Descripción</th>
                   <th scope="col" className="px-4 py-3 text-right">Monto</th>
                   <th scope="col" className="px-4 py-3 text-right">Acciones</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-800">
                 {list.map((expense) => (
-                  <tr key={expense.id} className="hover:bg-slate-50">
+                  <tr key={expense.id} className="hover:bg-slate-800/60">
                     <td className="whitespace-nowrap px-4 py-3">{expense.date}</td>
                     <td className="px-4 py-3">{nameOf(expense.categoryId)}</td>
-                    <td className="px-4 py-3 text-slate-600">{expense.description}</td>
+                    <td className="px-4 py-3 text-slate-300">{expense.description}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums">
                       {formatCents(expense.amount)}
                     </td>
@@ -185,9 +192,8 @@ export function ExpenseListView() {
                         Editar
                       </Button>{' '}
                       <Button
-                        variant="ghost"
+                        variant="dangerGhost"
                         size="sm"
-                        className="text-red-700 hover:bg-red-50"
                         aria-label={`Eliminar gasto del ${expense.date} por ${formatCents(expense.amount)}`}
                         onClick={() => setDeleting(expense)}
                       >
@@ -198,6 +204,17 @@ export function ExpenseListView() {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+        {query.hasNextPage && (
+          <div className="mt-3 text-center">
+            <Button
+              variant="secondary"
+              onClick={() => void query.fetchNextPage()}
+              disabled={query.isFetchingNextPage}
+            >
+              {query.isFetchingNextPage ? 'Cargando…' : 'Cargar más'}
+            </Button>
           </div>
         )}
       </div>

@@ -1,0 +1,29 @@
+# Proxy inverso con HTTPS automático (Caddy 2) hacia el servidor de Seguidor de Gastos.
+#
+# Ejemplo, no se instala ni se ejecuta solo. Antes de usarlo:
+#   1. Cambia `gastos.example.com` por tu dominio, con un registro DNS A/AAAA hacia este equipo.
+#   2. Los puertos 80 y 443 deben estar accesibles desde internet (Caddy obtiene y renueva el
+#      certificado de Let's Encrypt él mismo).
+#   3. Arranca la aplicación solo en local, con la cookie segura y confiando en el proxy:
+#        NODE_ENV=production COOKIE_SECURE=true TRUST_PROXY=true HOST=127.0.0.1 PORT=3000 npm run start:prod
+#   4. Ejecuta Caddy con este archivo:  caddy run --config deploy/Caddyfile
+#
+# Para probar en tu máquina sin dominio, usa `localhost` en lugar del dominio: Caddy genera un
+# certificado local (te pedirá confiar en su CA).
+
+gastos.example.com {
+	encode zstd gzip
+
+	# Cabeceras de seguridad básicas.
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		-Server
+	}
+
+	# La aplicación escucha en 127.0.0.1 (HOST por defecto), así que solo es accesible por aquí.
+	# Caddy añade X-Forwarded-For/-Proto; TRUST_PROXY=true hace que Express los use (límite de
+	# intentos por IP real y detección de HTTPS).
+	reverse_proxy 127.0.0.1:3000
+}

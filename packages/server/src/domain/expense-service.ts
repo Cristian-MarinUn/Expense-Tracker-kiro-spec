@@ -16,6 +16,7 @@ import {
   type DomainError,
   type Expense,
   type ExpenseFilter,
+  type ExpensePage,
   type ExpenseInput,
   type Result,
 } from '@expense-tracker/shared';
@@ -27,6 +28,7 @@ import {
   type TransactionRunner,
 } from './ports.js';
 import { applyFilter } from './pure/applyFilter.js';
+import { decodeCursor, pageOf, resolveLimit, type PageRequest } from './pure/pagination.js';
 
 export interface ExpenseServiceDeps {
   expenses: ExpenseRepository;
@@ -168,6 +170,56 @@ export class ExpenseService {
     } catch (error) {
       return readFailure(error);
     }
+  }
+
+  /**
+   * Una página del listado: `limit` (1..500, por defecto 200) gastos a partir de `cursor` en el
+   * mismo orden que `list`, más el cursor de la página siguiente (`null` en la última). Un límite
+   * o cursor inválidos devuelven INVALID_PAGE_REQUEST.
+   *
+   * La búsqueda de texto sigue en el dominio (no en SQL): `matchesSearch` es la única definición de
+   * «insensible a mayúsculas y acentos», compartida con el almacén en memoria y el cliente, y SQLite
+   * no pliega acentos sin extensiones. El repositorio filtra por categoría y fechas, el dominio
+   * busca, ordena y **después** aplica el límite, así que el resultado nunca depende de la página.
+   */
+  listPage(filter: ExpenseFilter = {}, page: PageRequest = {}): Result<ExpensePage> {
+    const validated = validateExpenseFilter(filter);
+    if (!validated.ok) return validated;
+    const limit = resolveLimit(page.limit);
+    const after = page.cursor === undefined ? undefined : decodeCursor(page.cursor);
+    if (limit === null || after === null) return fail(domainError(ErrorCode.INVALID_PAGE_REQUEST));
+
+    const all = this.list(validated.value);
+    if (!all.ok) return all;
+    return ok(pageOf(all.value, limit, after));
+  }
+
+  /**
+   * Errores de reglas de los campos presentes en un cuerpo incompleto (los que faltan o tienen
+   * mal el tipo se reportan aparte, en el borde HTTP). Permite devolver en una sola respuesta los
+   * errores de tipo y de regla (monto negativo, fecha futura, descripción larga, categoría
+   * inexistente). Un fallo de lectura devuelve DATA_READ_FAILED.
+   */
+  validateDraft(draft: Partial<ExpenseInput>): DomainError[] {
+    // Los campos ausentes se rellenan con valores válidos para que solo afloren los presentes.
+    const filled: ExpenseInput = {
+      amount: draft.amount ?? '1',
+      categoryId: draft.categoryId ?? '',
+      date: draft.date ?? this.clock.today(),
+      ...(draft.description !== undefined ? { description: draft.description } : {}),
+    };
+    const validated = validateExpenseInput(filled, this.clock);
+    const errors: DomainError[] = validated.ok ? [] : [...validated.errors];
+    if (draft.categoryId !== undefined) {
+      try {
+        const categoryError = this.checkCategory(draft.categoryId);
+        if (categoryError) errors.push(categoryError);
+      } catch (error) {
+        const failed = readFailure<never>(error);
+        if (!failed.ok) errors.push(...failed.errors);
+      }
+    }
+    return errors;
   }
 
   /** CATEGORY_NOT_FOUND si la Category no existe (Req 1.7). Se llama dentro de la transacción. */

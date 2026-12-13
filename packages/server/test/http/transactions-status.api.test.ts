@@ -16,8 +16,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function app(options: Parameters<typeof createTestApp>[0] = {}) {
-  const t = createTestApp(options);
+async function app(options: Parameters<typeof createTestApp>[0] = {}) {
+  const t = await createTestApp(options);
   cleanups.push(t.close);
   return t;
 }
@@ -40,7 +40,7 @@ function failAfterWrite(repo: ExpenseRepository, method: 'insert' | 'updateById'
 
 describe('transacciones', () => {
   it('un fallo de SQLite tras la escritura al crear → 500 EXPENSE_SAVE_FAILED y rollback', async () => {
-    const t = app({ wrap: (r) => ({ ...r, expenses: failAfterWrite(r.expenses, 'insert') }) });
+    const t = await app({ wrap: (r) => ({ ...r, expenses: failAfterWrite(r.expenses, 'insert') }) });
     const res = await request(t.app).post('/api/expenses').send({ amount: '1', categoryId: t.seedId, date: TODAY });
     expect(res.status).toBe(500);
     expect(codes(res.body)).toEqual([ErrorCode.EXPENSE_SAVE_FAILED]);
@@ -48,7 +48,7 @@ describe('transacciones', () => {
   });
 
   it('un fallo tras borrar → 500 EXPENSE_DELETE_FAILED y el gasto sigue', async () => {
-    const t = app({ wrap: (r) => ({ ...r, expenses: failAfterWrite(r.expenses, 'deleteById') }) });
+    const t = await app({ wrap: (r) => ({ ...r, expenses: failAfterWrite(r.expenses, 'deleteById') }) });
     const created = (await request(t.app).post('/api/expenses').send({ amount: '1', categoryId: t.seedId, date: TODAY })).body;
     const res = await request(t.app).delete(`/api/expenses/${created.id}`);
     expect(res.status).toBe(500);
@@ -58,7 +58,7 @@ describe('transacciones', () => {
 
   it('una excepción no prevista → 500 INTERNAL_ERROR sin detalles internos', async () => {
     const logged: unknown[] = [];
-    const t = app({
+    const t = await app({
       logError: (_m, e) => logged.push(e),
       wrap: (r) => ({
         ...r,
@@ -82,7 +82,7 @@ describe('transacciones', () => {
 
 describe('GET /api/status', () => {
   it('sin error al arrancar con una BD nueva', async () => {
-    const t = app();
+    const t = await app();
     expect((await request(t.app).get('/api/status')).body).toEqual({ dataLoadError: null });
   });
 
@@ -93,7 +93,7 @@ describe('GET /api/status', () => {
     const dbPath = path.join(dir, 'expenses.db');
     fs.writeFileSync(dbPath, 'esto no es una base de datos SQLite');
 
-    const t = app({ dbPath });
+    const t = await app({ dbPath });
     const res = await request(t.app).get('/api/status');
     expect(res.body).toEqual({
       dataLoadError: { code: ErrorCode.DATA_LOAD_FAILED, message: expect.stringContaining('no pudieron cargarse') },
@@ -105,7 +105,7 @@ describe('GET /api/status', () => {
 
 describe('tiempos', () => {
   it('guardar y eliminar responden en ≤ 2 s', async () => {
-    const t = app();
+    const t = await app();
     let start = performance.now();
     const created = await request(t.app).post('/api/expenses').send({ amount: '1', categoryId: t.seedId, date: TODAY });
     expect(performance.now() - start).toBeLessThan(2000);

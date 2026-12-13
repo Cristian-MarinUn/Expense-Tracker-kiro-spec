@@ -9,8 +9,8 @@
 //
 // Cada campo con un tipo incorrecto se reporta con su propio código *_NOT_TEXT (o
 // PERIOD_TYPE_INVALID) y su `field` (ver FIELD_TYPE_ERROR).
-// Un cuerpo ausente o con JSON malformado se trata como `{}` y produce los errores de todos
-// los campos obligatorios.
+// Un cuerpo ausente se trata como `{}` y produce los errores de todos los campos obligatorios;
+// el JSON malformado se rechaza antes con INVALID_JSON (ver `createApp`).
 
 import {
   ErrorCode,
@@ -205,8 +205,17 @@ export function parseMoneyField(value: unknown, field: 'amount' | 'limit' = 'amo
 // Entrada: cuerpos
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * Resultado de `parseExpenseBody`. Si hay errores de tipo, además de ellos se devuelve el
+ * `draft` con los campos que sí llegaron con el tipo correcto, para que el router pueda validar
+ * sus reglas (monto, fecha, descripción, categoría) y acumular ambos tipos de error.
+ */
+export type ExpenseBodyResult =
+  | { ok: true; value: ExpenseInput }
+  | { ok: false; errors: DomainError[]; draft: Partial<ExpenseInput> };
+
 /** Cuerpo de POST/PUT /api/expenses. `description` ausente o `null` equivale a sin descripción. */
-export function parseExpenseBody(body: unknown): Result<ExpenseInput> {
+export function parseExpenseBody(body: unknown): ExpenseBodyResult {
   const b = asRecord(body);
   const errors: DomainError[] = [];
 
@@ -218,10 +227,17 @@ export function parseExpenseBody(body: unknown): Result<ExpenseInput> {
   if (typeof b.description === 'string') description = b.description;
   else if (b.description !== undefined && b.description !== null) errors.push(typeError('description'));
 
-  if (errors.length > 0) return fail(...errors);
+  if (errors.length > 0) {
+    const draft: Partial<ExpenseInput> = {};
+    if (typeof b.amount === 'string') draft.amount = amount;
+    if (typeof b.categoryId === 'string') draft.categoryId = categoryId;
+    if (typeof b.date === 'string') draft.date = date;
+    if (description !== undefined) draft.description = description;
+    return { ok: false, errors, draft };
+  }
   const input: ExpenseInput = { amount, categoryId, date };
   if (description !== undefined) input.description = description;
-  return ok(input);
+  return { ok: true, value: input };
 }
 
 /** Cuerpo de POST/PUT /api/categories: `{ name }`. */
@@ -277,6 +293,28 @@ export function parseExpenseFilterQuery(query: unknown): Result<ExpenseFilter> {
 }
 
 /**
+ * Paginación de GET /api/expenses: `limit` (entero, se valida su rango en el servicio) y `cursor`
+ * (opaco). Vacíos equivalen a ausentes; un `limit` que no es un entero decimal da
+ * INVALID_PAGE_REQUEST.
+ */
+export function parsePageQuery(query: unknown): Result<{ limit?: number; cursor?: string }> {
+  const q = asRecord(query);
+  const invalid = fail<{ limit?: number; cursor?: string }>(domainError(ErrorCode.INVALID_PAGE_REQUEST));
+  const rawLimit = q.limit;
+  const rawCursor = q.cursor;
+  if ((rawLimit !== undefined && typeof rawLimit !== 'string') || (rawCursor !== undefined && typeof rawCursor !== 'string')) {
+    return invalid;
+  }
+  const page: { limit?: number; cursor?: string } = {};
+  if (rawLimit !== undefined && rawLimit !== '') {
+    if (!/^\d{1,6}$/.test(rawLimit)) return invalid;
+    page.limit = Number(rawLimit);
+  }
+  if (rawCursor !== undefined && rawCursor !== '') page.cursor = rawCursor;
+  return ok(page);
+}
+
+/**
  * Query de los resúmenes (y de las alertas de presupuestos): `periodType` obligatorio y uno de
  * `day|week|month|custom`. Para `custom` son obligatorios `dateFrom` y `dateTo`; para el resto
  * `referenceDate` es opcional (por defecto la fecha del Clock). La validez de las fechas y del
@@ -307,4 +345,21 @@ export function parsePeriodQuery(query: unknown): Result<SummaryPeriodRequest> {
   const referenceDate = optionalQueryString(q, 'referenceDate', errors);
   if (errors.length > 0) return fail(...errors);
   return ok(referenceDate === undefined ? { type: periodType } : { type: periodType, referenceDate });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Cuentas
+// ---------------------------------------------------------------------------------------------
+
+/** Cuerpo de registro/login: `email` y `password` deben ser texto. */
+export function parseCredentialsBody(body: unknown): Result<{ email: string; password: string }> {
+  const record = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>;
+  const { email, password } = record;
+  if (typeof email !== 'string' || typeof password !== 'string') {
+    return fail(
+      ...(typeof email !== 'string' ? [domainError(ErrorCode.CREDENTIALS_NOT_TEXT, 'email')] : []),
+      ...(typeof password !== 'string' ? [domainError(ErrorCode.CREDENTIALS_NOT_TEXT, 'password')] : []),
+    );
+  }
+  return ok({ email, password });
 }

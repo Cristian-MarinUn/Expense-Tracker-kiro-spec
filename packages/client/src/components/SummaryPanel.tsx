@@ -39,11 +39,11 @@ function SummaryResults({ period }: { period: PeriodQuery }): ReactElement {
 
   const error = total.error ?? byCategory.error;
   if (error) {
-    // Req 6.6: ante un error (p. ej. rango inválido) no se muestran totales.
+    // Req 6.6: ante un error (p. ej. rango invÃ¡lido) no se muestran totales.
     return (
       <div
         role="alert"
-        className={`${ERROR_BOX_CLASS} rounded-md border border-red-200 bg-red-50 px-3 py-2`}
+        className={`${ERROR_BOX_CLASS} rounded-md border border-red-800 bg-red-950/60 px-3 py-2`}
       >
         {apiErrorMessages(error).map((message) => (
           <p key={message}>{message}</p>
@@ -55,7 +55,7 @@ function SummaryResults({ period }: { period: PeriodQuery }): ReactElement {
   if (!total.isSuccess || !byCategory.isSuccess) {
     return (
       <p role="status" className={EMPTY_CLASS}>
-        Cargando resumen…
+        Cargando resumenâ€¦
       </p>
     );
   }
@@ -71,20 +71,20 @@ function SummaryResults({ period }: { period: PeriodQuery }): ReactElement {
         </strong>
       </p>
       <div>
-        <h3 className={SECTION_TITLE_CLASS}>Desglose por categoría</h3>
+        <h3 className={SECTION_TITLE_CLASS}>Desglose por categorÃ­a</h3>
         {byCategory.data.length === 0 ? (
           <p className={EMPTY_CLASS}>No hay gastos en el periodo seleccionado.</p>
         ) : (
-          <ul aria-label="Desglose por categoría" className="m-0 list-none space-y-3 p-0">
+          <ul aria-label="Desglose por categorÃ­a" className="m-0 list-none space-y-3 p-0">
             {byCategory.data.map((item) => (
               <li key={item.categoryId}>
                 <div className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="font-medium text-slate-800">{item.categoryName}:</span>
-                  <span className="font-semibold tabular-nums text-slate-900">
+                  <span className="font-medium text-slate-100">{item.categoryName}:</span>
+                  <span className="font-semibold tabular-nums text-slate-100">
                     {formatCents(item.subtotal)}
                   </span>
                 </div>
-                <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+                <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-800" aria-hidden="true">
                   <div
                     className="h-full rounded-full bg-indigo-500"
                     style={{ width: `${String(Math.round((item.subtotal / maxSubtotal) * 100))}%` }}

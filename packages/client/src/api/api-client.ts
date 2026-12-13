@@ -10,6 +10,7 @@ import type {
   Expense,
   ExpenseFilter,
   ExpenseInput,
+  ExpensePage,
   Money,
   PeriodType,
 } from '@expense-tracker/shared';
@@ -58,6 +59,12 @@ export interface StatusResponse {
 
 export interface ConfigResponse {
   budgetsEnabled: boolean;
+}
+
+/** Usuario con sesión iniciada (GET /api/me). */
+export interface AuthUser {
+  id: string;
+  email: string;
 }
 
 /** Solicitud de periodo para resúmenes y alertas. */
@@ -144,7 +151,12 @@ function buildQuery(params: Record<string, QueryValue>): string {
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
+  /** Recibe la respuesta correcta (p. ej. para leer cabeceras) antes de devolver el cuerpo. */
+  onResponse?: (response: Response) => void;
 }
+
+/** Cabecera con el cursor de la página siguiente de GET /api/expenses. */
+export const NEXT_CURSOR_HEADER = 'X-Next-Cursor';
 
 /** Ejecuta la petición y devuelve el JSON (o `undefined` en 204). Lanza ApiError ante cualquier fallo. */
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -171,8 +183,27 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     throw parseErrorBody(undefined, response.status);
   }
 
-  if (!response.ok) throw parseErrorBody(body, response.status);
+  if (!response.ok) {
+    // Una sesión caducada o cerrada en otra pestaña: avisa para volver a la pantalla de acceso.
+    // Las rutas de /api/auth devuelven 401 por credenciales incorrectas y /api/me por no haber
+    // sesión: ninguno es una sesión perdida.
+    if (response.status === 401 && !path.startsWith('/api/auth/') && path !== '/api/me') {
+      for (const listener of unauthorizedListeners) listener();
+    }
+    throw parseErrorBody(body, response.status);
+  }
+  options.onResponse?.(response);
   return body as T;
+}
+
+const unauthorizedListeners = new Set<() => void>();
+
+/** Registra un aviso para respuestas 401 de la API. Devuelve la función que lo retira. */
+export function onUnauthorized(listener: () => void): () => void {
+  unauthorizedListeners.add(listener);
+  return () => {
+    unauthorizedListeners.delete(listener);
+  };
 }
 
 function periodParams(period: PeriodQuery): Record<string, QueryValue> {
@@ -189,16 +220,20 @@ const enc = encodeURIComponent;
 
 export const apiClient = {
   // Gastos (Req 1, 2, 3, 5)
-  async listExpenses(filter: ExpenseFilter = {}): Promise<Expense[]> {
+  /** Una página de gastos; `cursor` es el `nextCursor` de la página anterior. */
+  async listExpensesPage(filter: ExpenseFilter = {}, cursor?: string): Promise<ExpensePage> {
+    let nextCursor: string | null = null;
     const dtos = await request<ExpenseDto[]>(
       `/api/expenses${buildQuery({
         categoryId: filter.categoryId,
         dateFrom: filter.dateFrom,
         dateTo: filter.dateTo,
         search: filter.search,
+        cursor,
       })}`,
+      { onResponse: (response) => (nextCursor = response.headers.get(NEXT_CURSOR_HEADER) || null) },
     );
-    return dtos.map(expenseFromDto);
+    return { items: dtos.map(expenseFromDto), nextCursor };
   },
   async getExpense(id: string): Promise<Expense> {
     return expenseFromDto(await request<ExpenseDto>(`/api/expenses/${enc(id)}`));
@@ -263,6 +298,20 @@ export const apiClient = {
       `/api/budgets/alerts${buildQuery(periodParams(period))}`,
     );
     return dtos.map(budgetAlertFromDto);
+  },
+
+  // Cuentas y sesión
+  getMe(): Promise<AuthUser> {
+    return request<AuthUser>('/api/me');
+  },
+  login(email: string, password: string): Promise<AuthUser> {
+    return request<AuthUser>('/api/auth/login', { method: 'POST', body: { email, password } });
+  },
+  register(email: string, password: string): Promise<AuthUser> {
+    return request<AuthUser>('/api/auth/register', { method: 'POST', body: { email, password } });
+  },
+  async logout(): Promise<void> {
+    await request<void>('/api/auth/logout', { method: 'POST' });
   },
 
   // Estado y configuración (Req 8)

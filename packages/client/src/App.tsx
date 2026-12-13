@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent } from 'react';
 
-import { useConfig, useStatus } from './api/index.js';
+import { useConfig, useLogout, useMe, useSessionExpiry, useStatus, type AuthUser } from './api/index.js';
+import { AuthScreen } from './components/AuthScreen.js';
 import { BudgetManagerView } from './components/BudgetManagerView.js';
 import { CategoryManagerView } from './components/CategoryManagerView.js';
 import { ExpenseListView } from './components/ExpenseListView.js';
@@ -36,7 +37,27 @@ function PanelContent({ tab }: { tab: TabId }) {
   }
 }
 
+/** Comprueba la sesión: sin ella muestra el acceso; con ella, la aplicación. */
 export function App() {
+  const me = useMe();
+  useSessionExpiry();
+
+  if (me.isPending) {
+    return <p className="mx-auto mt-10 max-w-md text-center text-sm text-slate-300">Cargando…</p>;
+  }
+  if (me.isError) {
+    return (
+      <p role="alert" className="mx-auto mt-10 max-w-md rounded-md border border-red-800 bg-red-950/60 px-4 py-3 text-sm font-medium text-red-200">
+        {me.error.message}
+      </p>
+    );
+  }
+  if (me.data === null) return <AuthScreen />;
+  return <AppContent user={me.data} />;
+}
+
+function AppContent({ user }: { user: AuthUser }) {
+  const logout = useLogout();
   const status = useStatus();
   const config = useConfig();
   const [selected, setSelected] = useState<TabId>('expenses');
@@ -63,13 +84,26 @@ export function App() {
   };
 
   const noticeBase = 'rounded-md border px-4 py-3 text-sm font-medium';
-  const noticeError = `${noticeBase} border-red-200 bg-red-50 text-red-800`;
+  const noticeError = `${noticeBase} border-red-800 bg-red-950/60 text-red-200`;
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
       <header className="mb-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Seguidor de Gastos</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-100">Seguidor de Gastos</h1>
+          <div className="flex items-center gap-2 text-sm text-slate-300">
+            <span>{user.email}</span>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={logout.isPending}
+              onClick={() => {
+                logout.mutate();
+              }}
+            >
+              Salir
+            </Button>
+          </div>
           <div role="group" aria-label="Sección principal" className="flex gap-2">
             {MAIN_SECTIONS.map((section) => (
               <Button
@@ -88,7 +122,7 @@ export function App() {
         </div>
         {mainSection === 'expenses' && (
         <nav aria-label="Secciones">
-          <div role="tablist" className="flex flex-wrap gap-1 border-b border-slate-300">
+          <div role="tablist" className="flex flex-wrap gap-1 border-b border-slate-700">
             {visibleTabs.map((tab, index) => (
               <button
                 key={tab.id}
@@ -100,8 +134,8 @@ export function App() {
                 tabIndex={current === tab.id ? 0 : -1}
                 className={`-mb-px rounded-t-md border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
                   current === tab.id
-                    ? 'border-indigo-600 text-indigo-700'
-                    : 'border-transparent text-slate-600 hover:border-slate-400 hover:text-slate-900'
+                    ? 'border-indigo-400 text-indigo-300'
+                    : 'border-transparent text-slate-300 hover:border-slate-400 hover:text-slate-100'
                 }`}
                 onClick={() => {
                   setSelected(tab.id);
@@ -120,7 +154,7 @@ export function App() {
 
       <div className="space-y-3 empty:hidden">
         {status.isPending && (
-          <p className={`${noticeBase} border-slate-200 bg-white text-slate-600`}>Cargando�</p>
+          <p className={`${noticeBase} border-slate-700 bg-slate-900 text-slate-300`}>Cargando…</p>
         )}
         {status.isError && (
           <p role="alert" className={noticeError}>
@@ -130,7 +164,7 @@ export function App() {
         {status.data?.dataLoadError && (
           <p
             role="alert"
-            className={`${noticeBase} border-amber-300 bg-amber-50 text-amber-900 shadow-sm`}
+            className={`${noticeBase} border-amber-700 bg-amber-950/60 text-amber-200 shadow-sm`}
           >
             {status.data.dataLoadError.message}
           </p>
@@ -142,7 +176,7 @@ export function App() {
         )}
       </div>
 
-      <main className="mt-4 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:p-6">
+      <main className="mt-4 rounded-xl bg-slate-900 p-4 shadow-lg shadow-black/20 ring-1 ring-slate-800 sm:p-6">
         {mainSection === 'expenses' ? (
           <section
             id={`panel-${current}`}

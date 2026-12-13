@@ -14,6 +14,7 @@ export default defineProject({
     name: 'client',
     environment: 'jsdom',
     include: ['test/**/*.test.{ts,tsx}'],
+    setupFiles: ['test/setup.ts'],
     passWithNoTests: true,
   },
 });

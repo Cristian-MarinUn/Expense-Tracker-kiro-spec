@@ -296,7 +296,7 @@ Las pruebas usan Vitest (`vitest --run`), fast-check (mínimo 100 iteraciones po
     - Envía el monto como string; selector con las Categories existentes
     - _Requirements: 1.1, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.1, 2.4_
 
-  - [ ]* 12.3 Escribir pruebas de componente de `ExpenseForm`
+  - [x]* 12.3 Escribir pruebas de componente de `ExpenseForm`
     - Errores por campo al escribir y al enviar, errores del servidor, envío sin descripción
     - _Requirements: 1.4, 1.5, 1.6, 1.8, 1.9, 2.4_
 
@@ -304,7 +304,7 @@ Las pruebas usan Vitest (`vitest --run`), fast-check (mínimo 100 iteraciones po
     - Muestra monto, categoría, fecha y descripción; cancelar no llama a la API; confirmar llama a `DELETE` y muestra la indicación de éxito o el error
     - _Requirements: 3.1, 3.2, 3.3, 3.5, 3.6_
 
-  - [ ]* 12.5 Escribir pruebas de componente de `DeleteConfirmDialog`
+  - [x]* 12.5 Escribir pruebas de componente de `DeleteConfirmDialog`
     - Datos mostrados, cancelación sin llamada, éxito en ≤ 2 s con temporizadores simulados, mensaje de error
     - _Requirements: 3.1, 3.2, 3.3, 3.6_
 
@@ -313,7 +313,7 @@ Las pruebas usan Vitest (`vitest --run`), fast-check (mínimo 100 iteraciones po
     - Mensaje "No hay gastos que coincidan con los criterios aplicados." conservando filtros; ante `INVALID_DATE_RANGE` muestra el error y mantiene el listado anterior
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7_
 
-  - [ ]* 12.7 Escribir pruebas de componente de `ExpenseListView`
+  - [x]* 12.7 Escribir pruebas de componente de `ExpenseListView`
     - Respuesta `[]` con mensaje y filtros activos; rango inválido con listado previo conservado
     - _Requirements: 5.4, 5.7_
 
@@ -321,7 +321,7 @@ Las pruebas usan Vitest (`vitest --run`), fast-check (mínimo 100 iteraciones po
     - Selector de periodo (`day`, `week`, `month`, `custom` con fechas), total y desglose por categoría con montos de dos decimales; error de rango inválido
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6_
 
-  - [ ]* 12.9 Escribir pruebas de componente de `SummaryPanel`
+  - [x]* 12.9 Escribir pruebas de componente de `SummaryPanel`
     - Periodo sin gastos muestra `0.00` y desglose vacío; rango invertido muestra el error
     - _Requirements: 6.4, 6.6_
 
@@ -329,7 +329,7 @@ Las pruebas usan Vitest (`vitest --run`), fast-check (mínimo 100 iteraciones po
     - Lista, alta, renombrado y borrado de categorías con los mensajes de nombre inválido, duplicado y categoría con gastos
     - _Requirements: 4.1, 4.2, 4.4, 4.5, 4.6, 4.7_
 
-  - [ ]* 12.11 Escribir pruebas de componente de `CategoryManagerView`
+  - [x]* 12.11 Escribir pruebas de componente de `CategoryManagerView`
     - Errores de nombre inválido, duplicado y categoría con gastos
     - _Requirements: 4.2, 4.4, 4.6_
 
@@ -337,7 +337,7 @@ Las pruebas usan Vitest (`vitest --run`), fast-check (mínimo 100 iteraciones po
     - Alta y edición de presupuestos (`week`, `month`, `custom`), errores de límite y duplicado, panel de alertas con porcentaje consumido y monto excedido
     - _Requirements: 7.1, 7.3, 7.4, 7.5, 7.6_
 
-  - [ ]* 12.13 Escribir pruebas de componente de `BudgetManagerView`
+  - [x]* 12.13 Escribir pruebas de componente de `BudgetManagerView`
     - Alerta de advertencia con porcentaje, alerta de límite superado con monto excedido, errores de validación
     - _Requirements: 7.3, 7.4, 7.5, 7.6_
 
@@ -348,7 +348,7 @@ Las pruebas usan Vitest (`vitest --run`), fast-check (mínimo 100 iteraciones po
     - Proxy de desarrollo del cliente hacia el servidor
     - _Requirements: 4.7, 7.1, 8.1, 8.5_
 
-  - [ ]* 13.2 Escribir pruebas de componente de `App`
+  - [x]* 13.2 Escribir pruebas de componente de `App`
     - Aviso de `DATA_LOAD_FAILED`; vista de presupuestos oculta con `budgetsEnabled = false`
     - _Requirements: 8.5, 7.1_
 
@@ -356,7 +356,7 @@ Las pruebas usan Vitest (`vitest --run`), fast-check (mínimo 100 iteraciones po
     - Supertest: crear Category, crear Expenses, consultar listado filtrado, resumen y alertas de un Budget, editar y eliminar, y verificar los resultados tras reabrir la BD
     - _Requirements: 1.2, 2.2, 3.4, 5.6, 6.2, 7.4, 8.1_
 
-- [ ] 14. Checkpoint final - Ensure all tests pass
+- [x] 14. Checkpoint final - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes

@@ -1,0 +1,17 @@
+{
+  // Comprobación de tipos de las pruebas del cliente (tsc -b solo compila src).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "rootDir": "..",
+    "types": ["node"],
+    "paths": {
+      "@expense-tracker/shared": ["../shared/src/index.ts"]
+    }
+  },
+  "include": ["src", "test"],
+  "references": []
+}

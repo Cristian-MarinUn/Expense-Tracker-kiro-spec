@@ -80,12 +80,15 @@ describe('ExpensesOverview', () => {
     expect(api.callsTo('GET', '/api/budgets')).toHaveLength(0);
   });
 
-  it('si falla el resumen no dibuja nada', async () => {
+  it('si falla el resumen no dibuja cifra ni donut, pero el formulario sigue', async () => {
     mockApi({
       'GET /api/config': () => ({ status: 200, body: { budgetsEnabled: true } }),
       'GET /api/categories': () => ({ status: 200, body: [SEED] }),
     });
-    const { container } = renderWithClient(<ExpensesOverview />);
-    await waitFor(() => expect(container.textContent).toBe(''));
+    renderWithClient(<ExpensesOverview />);
+    expect(await screen.findByRole('form', { name: 'Nuevo gasto' })).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Gastos', level: 2 })).toBeTruthy());
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toBe('No se pudo cargar el resumen del mes.');
   });
 });

@@ -21,6 +21,8 @@ function setup({ dataLoadError = false, budgetsEnabled = true } = {}) {
     'GET /api/expenses': () => ({ status: 200, body: [] }),
     'GET /api/budgets': () => ({ status: 200, body: [] }),
     'GET /api/budgets/alerts': () => ({ status: 200, body: [] }),
+    'GET /api/summary/total': () => ({ status: 200, body: { total: '0.00' } }),
+    'GET /api/summary/by-category': () => ({ status: 200, body: [] }),
   });
   renderWithClient(<App />);
 }

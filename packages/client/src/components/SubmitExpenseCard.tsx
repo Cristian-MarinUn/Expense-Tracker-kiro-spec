@@ -1,5 +1,5 @@
-// Tarjeta «Submit Expense»: formulario siempre visible y enlace «editar», que abre una lista corta
-// de gastos para elegir cuál modificar y, después, la ventana de edición (mismo ExpenseForm).
+// Ventana del enlace «editar» del panel superior: lista de gastos para elegir cuál modificar y,
+// después, la ventana de edición (mismo ExpenseForm).
 
 import { AnimatePresence } from 'motion/react';
 import { useId, useState } from 'react';
@@ -7,11 +7,10 @@ import type { Expense } from '@expense-tracker/shared';
 
 import { useCategories, useExpenses } from '../api/index.js';
 import { formatCop } from '../viz/currency.js';
-import { Reveal } from '../viz/Reveal.js';
 import { ExpenseForm } from './ExpenseForm.js';
-import { Button, CARD_CLASS, CARD_TITLE_CLASS, Dialog, EMPTY_CLASS } from './ui/index.js';
+import { Button, Dialog, EMPTY_CLASS } from './ui/index.js';
 
-function EditExpensePicker({ onClose }: { onClose: () => void }) {
+export function EditExpensePicker({ onClose }: { onClose: () => void }) {
   const groupId = useId();
   const categories = useCategories();
   const query = useExpenses({});
@@ -89,28 +88,5 @@ function EditExpensePicker({ onClose }: { onClose: () => void }) {
         )}
       </AnimatePresence>
     </>
-  );
-}
-
-export function SubmitExpenseCard() {
-  const [picking, setPicking] = useState(false);
-  return (
-    <Reveal>
-      <section
-        aria-labelledby="submit-expense-title"
-        className={CARD_CLASS}
-      >
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 id="submit-expense-title" lang="en" className={CARD_TITLE_CLASS}>
-            Submit Expense
-          </h2>
-          <Button variant="ghost" size="sm" aria-label="Editar un gasto" onClick={() => setPicking(true)}>
-            editar
-          </Button>
-        </div>
-        <ExpenseForm layout="card" resetOnCreate />
-      </section>
-      <AnimatePresence>{picking && <EditExpensePicker key="picker" onClose={() => setPicking(false)} />}</AnimatePresence>
-    </Reveal>
   );
 }

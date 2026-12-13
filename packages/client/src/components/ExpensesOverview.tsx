@@ -2,7 +2,7 @@
 // Solo usa datos que la aplicación ya tiene (resumen del mes y presupuestos vigentes).
 
 import { AnimatePresence } from 'motion/react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { type PeriodQuery } from '../api/api-client.js';
 import {
   useBudgetProgress,
@@ -19,13 +19,34 @@ import { seriesColor } from '../viz/palette.js';
 import { Reveal } from '../viz/Reveal.js';
 import { useStoredSet } from '../useStoredSet.js';
 import { BudgetAddDialog } from './BudgetDialogs.js';
+import { ExpenseForm } from './ExpenseForm.js';
 import { ManageBudgetsDialog } from './ManageBudgetsDialog.js';
+import { EditExpensePicker } from './SubmitExpenseCard.js';
 import { Button, CARD_CLASS, CARD_TITLE_CLASS } from './ui/index.js';
 
 /** Categorías de presupuesto que la persona ocultó del gráfico (solo este navegador). */
 export const HIDDEN_BUDGETS_KEY = 'expense-tracker:hidden-budget-categories';
 
 const CARD = CARD_CLASS;
+const DONUT_SIZE = 208;
+
+function AddBudgetButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group flex shrink-0 flex-row items-center gap-3 rounded-full text-sm text-slate-300 lg:mt-6 lg:flex-col lg:gap-2"
+    >
+      <span
+        aria-hidden="true"
+        className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-slate-500 text-4xl font-light leading-none text-slate-100 transition group-hover:border-indigo-300 group-hover:text-indigo-200 group-active:scale-95"
+      >
+        +
+      </span>
+      <span>añadir<span className="sr-only"> presupuesto</span></span>
+    </button>
+  );
+}
 
 function todayLocal(): string {
   const d = new Date();
@@ -45,6 +66,7 @@ export function ExpensesOverview() {
   const progress = useBudgetProgress(today, budgetsEnabled);
   const hidden = useStoredSet(HIDDEN_BUDGETS_KEY);
   const [dialog, setDialog] = useState<'edit' | 'add' | null>(null);
+  const [picking, setPicking] = useState(false);
 
   const nameOf = useMemo(
     () => new Map((categories.data ?? []).map((c) => [c.id, c.name])),
@@ -56,22 +78,15 @@ export function ExpensesOverview() {
     [byCategory.data],
   );
 
-  // Sin datos del mes no hay nada fiable que dibujar: la lista de gastos de abajo ya informa del error.
-  if (total.data === undefined || byCategory.data === undefined) {
-    if (!total.isPending && !byCategory.isPending) return null;
-    // Reserva el sitio de las tarjetas para que el resto de la pantalla no salte al llegar los datos.
-    return (
-      <div aria-hidden="true" className="grid gap-4 lg:grid-cols-2">
-        <div className={`${CARD} h-52 animate-pulse`} />
-        <div className={`${CARD} hidden h-52 animate-pulse lg:block`} />
-      </div>
-    );
-  }
-
+  const dataReady = total.data !== undefined && byCategory.data !== undefined;
+  // Mientras llegan los datos se reserva el sitio de la cifra y del donut; si fallan, el formulario sigue.
+  const loading = (!dataReady && (total.isPending || byCategory.isPending)) || (budgetsEnabled && progress.isPending);
   const hasBudgets = budgetsEnabled && progress.isSuccess;
 
-  let remainingCard;
-  if (hasBudgets) {
+  let mainTitle = 'Gastado este mes';
+  let info: ReactNode = null;
+  let donut: ReactNode = null;
+  if (total.data !== undefined && byCategory.data !== undefined && hasBudgets) {
     const limit = progress.items.reduce((sum, p) => sum + p.budget.limit, 0);
     const spent = progress.items.reduce((sum, p) => sum + p.spent, 0);
     const remaining = limit - spent;
@@ -80,74 +95,84 @@ export function ExpensesOverview() {
       { label: 'Gastado', value: Math.min(spent, limit), color: '#818cf8' },
       { label: 'Disponible', value: Math.max(remaining, 0), color: '#34d399' },
     ];
-    remainingCard = (
+    mainTitle = 'Dinero restante';
+    info = (
       <>
-        <div className="min-w-0">
-          <h2 id="overview-main-title" className={CARD_TITLE_CLASS}>Dinero restante</h2>
-          <p className="m-0 mt-1 text-xs text-slate-400">Presupuestos vigentes menos lo gastado</p>
-          <AnimatedNumber
-            value={remaining}
-            format={formatCop}
-            className={`mt-3 block whitespace-nowrap text-2xl font-bold tabular-nums sm:text-3xl ${remaining < 0 ? 'text-rose-300' : 'text-white'}`}
-          />
-          <p className="m-0 mt-2 text-sm text-slate-300">
-            Gastado {formatCop(spent)} de {formatCop(limit)}
-          </p>
-        </div>
-        <DonutChart
-          title={`Se ha gastado el ${String(percent)} % de los presupuestos`}
-          segments={segments}
-          center={
-            <>
-              <span className="text-2xl font-bold tabular-nums text-white">{percent} %</span>
-              <span className="text-xs text-slate-400">gastado</span>
-            </>
-          }
+        <p className="m-0 mt-1 text-xs text-slate-400">Presupuestos vigentes menos lo gastado</p>
+        <AnimatedNumber
+          value={remaining}
+          format={formatCop}
+          className={`mt-2 block whitespace-nowrap text-3xl font-bold tabular-nums sm:text-4xl ${remaining < 0 ? 'text-rose-300' : 'text-white'}`}
         />
+        <p className="m-0 mt-2 text-sm text-slate-300">
+          Gastado {formatCop(spent)} de {formatCop(limit)}
+        </p>
       </>
     );
-  } else {
+    donut = (
+      <DonutChart
+        size={DONUT_SIZE}
+        title={`Se ha gastado el ${String(percent)} % de los presupuestos`}
+        segments={segments}
+        center={
+          <>
+            <span className="text-3xl font-bold tabular-nums text-white">{percent} %</span>
+            <span className="text-xs text-slate-400">gastado</span>
+          </>
+        }
+      />
+    );
+  } else if (total.data !== undefined && byCategory.data !== undefined) {
     // Sin presupuestos vigentes (o desactivados) no hay «restante»: se muestra lo gastado en el mes.
     const segments: DonutSegment[] = byCategory.data.map((item, i) => ({
       label: item.categoryName,
       value: item.subtotal,
       color: seriesColor(i),
     }));
-    remainingCard = (
+    info = (
       <>
-        <div className="min-w-0">
-          <h2 id="overview-main-title" className={CARD_TITLE_CLASS}>Gastado este mes</h2>
-          <p className="m-0 mt-1 text-xs text-slate-400">
-            Define un presupuesto para ver aquí cuánto dinero te queda
-          </p>
-          <AnimatedNumber
-            value={total.data}
-            format={formatCop}
-            className="mt-3 block whitespace-nowrap text-2xl font-bold tabular-nums text-white sm:text-3xl"
-          />
-          {segments.length > 0 && (
-            <ul aria-label="Gasto del mes por categoría" className="m-0 mt-3 list-none space-y-1 p-0 text-sm text-slate-300">
-              {segments.map((s) => (
-                <li key={s.label} className="flex items-center gap-2">
-                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.color }} />
-                  <span className="truncate">{s.label}</span>
-                  <span className="ml-auto tabular-nums">{formatCop(s.value)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <DonutChart
-          title="Reparto del gasto del mes por categoría"
-          segments={segments}
-          center={
-            <span className="px-4 text-xs text-slate-400">
-              {segments.length === 0 ? 'Sin gastos' : `${String(segments.length)} categorías`}
-            </span>
-          }
+        <p className="m-0 mt-1 text-xs text-slate-400">
+          Define un presupuesto para ver aquí cuánto dinero te queda
+        </p>
+        <AnimatedNumber
+          value={total.data}
+          format={formatCop}
+          className="mt-2 block whitespace-nowrap text-3xl font-bold tabular-nums text-white sm:text-4xl"
         />
+        {segments.length > 0 && (
+          <ul aria-label="Gasto del mes por categoría" className="m-0 mt-3 list-none space-y-1 p-0 text-sm text-slate-300">
+            {segments.map((sg) => (
+              <li key={sg.label} className="flex items-center gap-2">
+                <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: sg.color }} />
+                <span className="truncate">{sg.label}</span>
+                <span className="ml-auto tabular-nums">{formatCop(sg.value)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </>
     );
+    donut = (
+      <DonutChart
+        size={DONUT_SIZE}
+        title="Reparto del gasto del mes por categoría"
+        segments={segments}
+        center={
+          <span className="px-4 text-xs text-slate-400">
+            {segments.length === 0 ? 'Sin gastos' : `${String(segments.length)} categorías`}
+          </span>
+        }
+      />
+    );
+  } else {
+    mainTitle = 'Gastos';
+    if (total.isError || byCategory.isError) {
+      info = (
+        <p role="alert" className="m-0 mt-3 rounded-md border border-red-800 bg-red-950/60 px-4 py-3 text-sm text-red-200">
+          No se pudo cargar el resumen del mes.
+        </p>
+      );
+    }
   }
 
   const bars: Bar[] = progress.items
@@ -167,51 +192,59 @@ export function ExpensesOverview() {
   });
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2" data-testid="expenses-overview">
-      <Reveal className="h-full">
-        <section aria-labelledby="overview-main-title" className={`${CARD} flex h-full flex-col-reverse items-center justify-between gap-5 sm:flex-row`}>
-          {remainingCard}
+    <div className="space-y-4" data-testid="expenses-overview">
+      <Reveal>
+        <section aria-labelledby="overview-main-title" className={`${CARD} grid gap-x-6 gap-y-5 lg:grid-cols-[minmax(0,1fr)_auto]`}>
+          <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="overview-main-title" className={CARD_TITLE_CLASS}>{mainTitle}</h2>
+              <Button variant="ghost" size="sm" aria-label="Editar un gasto" onClick={() => setPicking(true)}>
+                editar
+              </Button>
+            </div>
+            {loading && <div aria-hidden="true" className="mt-3 h-24 animate-pulse rounded-lg bg-slate-800/60" />}
+            {info}
+          </div>
+          {loading ? (
+            <div aria-hidden="true" className="mx-auto animate-pulse rounded-full bg-slate-800/60 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center" style={{ width: DONUT_SIZE, height: DONUT_SIZE }} />
+          ) : (
+            donut && <div className="mx-auto lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center">{donut}</div>
+          )}
+          <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+            <h3 className="sr-only">Registrar gasto</h3>
+            <ExpenseForm layout="card" resetOnCreate />
+          </div>
         </section>
       </Reveal>
       {budgetsEnabled && !progress.isPending && (
-        <Reveal delay={0.1} className="h-full">
-          <section aria-labelledby="overview-budgets" className={`${CARD} h-full`}>
+        <Reveal delay={0.1}>
+          <section aria-labelledby="overview-budgets" className={CARD}>
             <div className="mb-4 flex items-center justify-between gap-2">
               <h2 id="overview-budgets" className={CARD_TITLE_CLASS}>
                 Presupuestos
               </h2>
-              <div className="flex items-center gap-2">
-                <Button variant="ghost" size="sm" aria-label="Editar presupuestos y categorías" onClick={() => setDialog('edit')}>
-                  editar
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  aria-label="+ añadir presupuesto"
-                  className="rounded-full"
-                  onClick={() => setDialog('add')}
-                >
-                  + añadir
-                </Button>
-              </div>
+              <Button variant="ghost" size="sm" aria-label="Editar presupuestos y categorías" onClick={() => setDialog('edit')}>
+                editar
+              </Button>
             </div>
             {hasBudgets ? (
-              <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(9rem,1fr)_auto] lg:items-start">
                 {bars.length > 0 ? (
                   <BarChart title="Gasto por presupuesto" bars={bars} />
                 ) : (
                   <p className="m-0 self-center text-sm text-slate-400">Marca una categoría para ver su barra.</p>
                 )}
-                <ul aria-label="Categorías en el gráfico" className="m-0 max-h-48 list-none space-y-1 overflow-y-auto p-0 pr-1 text-sm">
+                <ul aria-label="Categorías en el gráfico" className="m-0 max-h-72 list-none space-y-1.5 lg:pt-8 overflow-y-auto p-0 pr-1 text-sm">
                   {progress.items.map((p) => {
                     const name = nameOf.get(p.budget.categoryId) ?? '—';
+                    const visible = !hidden.has(p.budget.categoryId);
                     return (
-                      <li key={p.budget.id} className="flex items-center gap-2">
-                        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-slate-200">
+                      <li key={p.budget.id}>
+                        <label className={`flex min-w-0 cursor-pointer items-center gap-2 transition-colors ${visible ? 'text-slate-100' : 'text-slate-400 line-through decoration-slate-600'}`}>
                           <input
                             type="checkbox"
                             className="h-4 w-4 accent-indigo-500"
-                            checked={!hidden.has(p.budget.categoryId)}
+                            checked={visible}
                             onChange={() => hidden.toggle(p.budget.categoryId)}
                           />
                           <span className="truncate">{name}</span>
@@ -220,22 +253,26 @@ export function ExpensesOverview() {
                     );
                   })}
                 </ul>
+                <AddBudgetButton onClick={() => setDialog('add')} />
               </div>
             ) : progress.isError ? (
               <p role="alert" className="m-0 rounded-md border border-red-800 bg-red-950/60 px-4 py-3 text-sm text-red-200">
                 No se pudieron cargar los presupuestos. Inténtalo de nuevo más tarde.
               </p>
             ) : (
-              <p className="m-0 rounded-md border border-dashed border-slate-600 px-4 py-8 text-center text-sm text-slate-400">
-                Aún no hay presupuestos vigentes. Usa «+ añadir» para crear el primero.
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <p className="m-0 text-sm text-slate-400">
+                  Aún no hay presupuestos vigentes. Usa «+ añadir» para crear el primero.
+                </p>
+                <AddBudgetButton onClick={() => setDialog('add')} />
+              </div>
             )}
           </section>
         </Reveal>
       )}
       {!budgetsEnabled && (
-        <Reveal delay={0.1} className="h-full">
-          <section aria-labelledby="overview-categories" className={`${CARD} flex h-full flex-col justify-center gap-3`}>
+        <Reveal delay={0.1}>
+          <section aria-labelledby="overview-categories" className={`${CARD} flex flex-col justify-center gap-3`}>
             <h2 id="overview-categories" className={CARD_TITLE_CLASS}>Categorías</h2>
             <p className="m-0 text-sm text-slate-400">Crea, renombra o elimina las categorías de tus gastos.</p>
             <div>
@@ -246,6 +283,9 @@ export function ExpensesOverview() {
           </section>
         </Reveal>
       )}
+      <AnimatePresence>
+        {picking && <EditExpensePicker key="picker" onClose={() => setPicking(false)} />}
+      </AnimatePresence>
       <AnimatePresence>
         {dialog === 'edit' && (
           <ManageBudgetsDialog

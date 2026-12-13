@@ -169,7 +169,7 @@ export function ExpenseForm({ expense, onSaved, onCancel, layout = 'default', re
       aria-label={isEdit ? 'Editar gasto' : 'Nuevo gasto'}
       className={
         card
-          ? 'grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-start'
+          ? 'grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.1fr)_auto] lg:items-start'
           : 'mb-6 grid gap-4 rounded-2xl border border-slate-700/70 bg-slate-800/40 p-5 shadow-lg shadow-black/20 ring-1 ring-white/5 sm:grid-cols-3'
       }
       initial={card ? false : { opacity: 0, y: -10 }}

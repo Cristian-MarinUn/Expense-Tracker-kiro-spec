@@ -47,7 +47,7 @@ beforeEach(() => {
 describe('formulario Submit Expense', () => {
   it('está siempre visible, con tipo de gasto, monto, fecha y «Enviar»', async () => {
     setup();
-    expect(screen.getByRole('heading', { name: 'Submit Expense' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Registrar gasto' })).toBeTruthy();
     expect(await screen.findByLabelText('Tipo de gasto')).toBeTruthy();
     expect(screen.getByLabelText('Monto')).toBeTruthy();
     expect(screen.getByLabelText('Fecha')).toBeTruthy();
@@ -276,7 +276,7 @@ describe('presupuestos', () => {
         return { status: 201, body: budget('b-9', 'cat-9', '90.00') };
       },
     });
-    fireEvent.click(await screen.findByRole('button', { name: '+ añadir presupuesto' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'añadir presupuesto' }));
     const d = await screen.findByRole('dialog', { name: 'Añadir presupuesto' });
     fireEvent.change(within(d).getByLabelText('Ingrese el nombre'), { target: { value: 'Ropa' } });
     expect(within(d).getByText('Se creará la categoría «Ropa».')).toBeTruthy();
@@ -292,7 +292,7 @@ describe('presupuestos', () => {
     const api = setup({
       'POST /api/budgets': () => ({ status: 201, body: budget('b-3', SEED.id, '40.00') }),
     }, []);
-    fireEvent.click(await screen.findByRole('button', { name: '+ añadir presupuesto' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'añadir presupuesto' }));
     const d = await screen.findByRole('dialog', { name: 'Añadir presupuesto' });
     await flush();
     fireEvent.change(within(d).getByLabelText('Ingrese el nombre'), { target: { value: ' comida ' } });
@@ -308,7 +308,7 @@ describe('presupuestos', () => {
     setup({
       'POST /api/budgets': () => domainErrors(409, { code: 'BUDGET_DUPLICATE', message: 'Ya existe un presupuesto para esa categoría y periodo.' }),
     });
-    fireEvent.click(await screen.findByRole('button', { name: '+ añadir presupuesto' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'añadir presupuesto' }));
     const d = await screen.findByRole('dialog', { name: 'Añadir presupuesto' });
     await flush();
     fireEvent.change(within(d).getByLabelText('Ingrese el nombre'), { target: { value: 'Comida' } });
@@ -396,13 +396,13 @@ describe('presupuestos', () => {
   it('sin presupuestos vigentes invita a crear el primero', async () => {
     setup({}, []);
     expect(await screen.findByText(/Aún no hay presupuestos vigentes/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: '+ añadir presupuesto' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'añadir presupuesto' })).toBeTruthy();
   });
 
   it('con los presupuestos desactivados no hay tarjeta de presupuestos', async () => {
     setup({ 'GET /api/config': () => ({ status: 200, body: { budgetsEnabled: false } }) });
     await screen.findByRole('heading', { name: 'Gastado este mes' });
-    expect(screen.queryByRole('button', { name: '+ añadir presupuesto' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'añadir presupuesto' })).toBeNull();
   });
 
   it('con los presupuestos desactivados las categorías se gestionan desde su tarjeta', async () => {
@@ -460,7 +460,7 @@ describe('robustez', () => {
       },
       'POST /api/budgets': () => ({ status: 201, body: budget('b-9', 'cat-9', '50.00') }),
     });
-    fireEvent.click(await screen.findByRole('button', { name: '+ añadir presupuesto' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'añadir presupuesto' }));
     const d = await screen.findByRole('dialog', { name: 'Añadir presupuesto' });
     fireEvent.change(within(d).getByLabelText('Ingrese el nombre'), { target: { value: 'Ocio' } });
     fireEvent.change(within(d).getByLabelText('Monto límite'), { target: { value: '50' } });

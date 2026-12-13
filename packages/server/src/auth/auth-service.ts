@@ -125,6 +125,11 @@ export class AuthService {
     }
   }
 
+  /** Borra las sesiones caducadas (las que nadie volvió a presentar). Devuelve cuántas. */
+  purgeExpiredSessions(): number {
+    return this.repo.deleteExpiredSessions(this.now().toISOString());
+  }
+
   logout(token: string): void {
     this.repo.deleteSession(sha256(token));
   }

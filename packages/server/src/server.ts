@@ -12,7 +12,7 @@ import { ExpenseService } from './domain/expense-service.js';
 import { SummaryService } from './domain/summary-service.js';
 import { createApp } from './http/app.js';
 import { bootstrapDatabase } from './persistence/bootstrap.js';
-import { startBackupScheduler } from './persistence/backup.js';
+import { BACKUP_INTERVAL_MS, startBackupScheduler } from './persistence/backup.js';
 import { SqliteBudgetRepository } from './persistence/sqlite/SqliteBudgetRepository.js';
 import { SqliteCategoryRepository } from './persistence/sqlite/SqliteCategoryRepository.js';
 import { SqliteExpenseRepository } from './persistence/sqlite/SqliteExpenseRepository.js';
@@ -46,10 +46,11 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
 
   const transactions = new SqliteTransactionRunner(db);
   const clock = createSystemClock(config.timeZone);
+  const auth = new AuthService({ db, transactions });
 
   const app = createApp(
     {
-      auth: new AuthService({ db, transactions }),
+      auth,
       forUser: (userId) => {
         const expenses = new SqliteExpenseRepository(db, userId);
         const categories = new SqliteCategoryRepository(db, userId);
@@ -83,6 +84,19 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
       ? undefined
       : startBackupScheduler({ db, dir: config.backupDir, keep: config.backupKeep });
 
+  // Sesiones caducadas que nadie volvió a presentar: se borran al arrancar y cada 24 h. Va aparte
+  // del temporizador de copias porque este no corre sin usuarios ni tras un error de carga.
+  const purgeSessions = (): void => {
+    try {
+      auth.purgeExpiredSessions();
+    } catch (error) {
+      console.error('[sesiones] No se pudieron borrar las sesiones caducadas', error);
+    }
+  };
+  purgeSessions();
+  const sessionPurgeTimer = setInterval(purgeSessions, BACKUP_INTERVAL_MS);
+  sessionPurgeTimer.unref();
+
   let server: Server;
   try {
     server = await new Promise<Server>((resolve, reject) => {
@@ -90,6 +104,7 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
       s.once('error', reject);
     });
   } catch (err) {
+    clearInterval(sessionPurgeTimer);
     await backups?.stop();
     db.close();
     throw err;
@@ -101,6 +116,7 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
   let closing: Promise<void> | undefined;
   const close = (): Promise<void> => {
     closing ??= new Promise<void>((resolve, reject) => {
+      clearInterval(sessionPurgeTimer);
       server.close((err) => {
         // La BD no se cierra hasta que termine una copia en curso.
         void (backups?.stop() ?? Promise.resolve()).then(() => {

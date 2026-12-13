@@ -248,9 +248,9 @@ describe('límite de peticiones en login y registro', () => {
       expect(blocked.status).toBe(429);
       expect(codes(blocked.body)).toEqual([ErrorCode.TOO_MANY_REQUESTS]);
       expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
-      // También bloquea el login correcto y el registro, que comparten ventana.
+      // También bloquea el login correcto de esa IP, pero el registro tiene su propio contador.
       expect((await request(limited.rawApp).post('/api/auth/login').send({ email: TEST_EMAIL, password: TEST_PASSWORD })).status).toBe(429);
-      expect((await request(limited.rawApp).post('/api/auth/register').send({ email: 'x@example.com', password: 'una-clave-larga' })).status).toBe(429);
+      expect((await request(limited.rawApp).post('/api/auth/register').send({ email: 'x@example.com', password: 'una-clave-larga' })).status).toBe(201);
       // Las rutas de datos no se ven afectadas.
       expect((await request(limited.app).get('/api/expenses')).status).toBe(200);
     } finally {

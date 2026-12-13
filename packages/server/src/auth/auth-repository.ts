@@ -86,9 +86,10 @@ export class SqliteAuthRepository {
     });
   }
 
-  deleteExpiredSessions(nowIso: string): void {
-    wrapSqlite('delete expired sessions', () => {
-      this.db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(nowIso);
+  /** Borra las sesiones caducadas y devuelve cuántas eran. */
+  deleteExpiredSessions(nowIso: string): number {
+    return wrapSqlite('delete expired sessions', () => {
+      return this.db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(nowIso).changes;
     });
   }
 }

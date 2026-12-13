@@ -31,6 +31,7 @@ export interface TestAppOptions {
   };
   logError?: (message: string, error: unknown) => void;
   authRateLimit?: { max: number; windowMs: number; now?: () => number };
+  emailRateLimit?: { max: number; windowMs: number; now?: () => number };
   now?: () => Date;
   clientDir?: string;
   trustProxy?: boolean;
@@ -69,6 +70,7 @@ export async function createTestApp(options: TestAppOptions = {}) {
       logError: options.logError ?? (() => {}),
       ...(options.clientDir ? { clientDir: options.clientDir } : {}),
       ...(options.authRateLimit ? { authRateLimit: options.authRateLimit } : {}),
+      ...(options.emailRateLimit ? { emailRateLimit: options.emailRateLimit } : {}),
     },
   );
 

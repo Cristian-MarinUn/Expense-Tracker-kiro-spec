@@ -40,8 +40,10 @@ export interface CreateAppOptions {
    * `index.html` para las rutas que no son de /api. Sin ella solo se sirve la API.
    */
   clientDir?: string;
-  /** Límite de intentos en registro y login (por IP). Por defecto 20 cada 15 minutos. */
+  /** Límite de intentos por IP, con contador propio para registro y para login. Por defecto 20 cada 15 minutos. */
   authRateLimit?: RateLimitOptions;
+  /** Límite de inicios de sesión fallidos por correo. Por defecto 10 cada 15 minutos. */
+  emailRateLimit?: RateLimitOptions;
 }
 
 // Los tipos compartidos viven en `context.ts` (los routers no pueden importar de este archivo
@@ -92,6 +94,7 @@ export function createApp(deps: AppDeps, config: AppConfig, options: CreateAppOp
       auth: deps.auth,
       cookieSecure,
       rateLimit: options.authRateLimit ?? { max: 20, windowMs: 15 * 60 * 1000 },
+      emailRateLimit: options.emailRateLimit ?? { max: 10, windowMs: 15 * 60 * 1000 },
     }),
   );
 

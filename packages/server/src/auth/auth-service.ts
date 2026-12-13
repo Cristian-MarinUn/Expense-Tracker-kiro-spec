@@ -11,6 +11,7 @@ import {
   fail,
   ok,
   validateCredentials,
+  validatePassword,
   normalizeEmail,
   type Result,
 } from '@expense-tracker/shared';
@@ -97,6 +98,27 @@ export class AuthService {
       return this.transactions.run(() => {
         this.repo.deleteExpiredSessions(this.now().toISOString());
         return ok({ user: toAuthUser(user), session: this.createSession(user.id) });
+      });
+    } catch (error) {
+      return authPersistenceFailure(error);
+    }
+  }
+
+  /**
+   * Restablece la contraseña de la cuenta con ese correo (uso de administración, sin correo
+   * electrónico) y cierra todas sus sesiones. `ok(false)` si no existe ninguna cuenta con ese correo.
+   */
+  async resetPassword(email: string, newPassword: string): Promise<Result<boolean>> {
+    const valid = validatePassword(newPassword);
+    if (!valid.ok) return valid;
+    const passwordHash = await hashPassword(valid.value);
+    try {
+      return this.transactions.run(() => {
+        const user = this.repo.findUserByEmail(normalizeEmail(email));
+        if (!user) return ok(false);
+        this.repo.updatePasswordHash(user.id, passwordHash);
+        this.repo.deleteSessionsByUser(user.id);
+        return ok(true);
       });
     } catch (error) {
       return authPersistenceFailure(error);

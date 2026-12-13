@@ -49,6 +49,19 @@ export class SqliteAuthRepository {
     });
   }
 
+  updatePasswordHash(userId: string, passwordHash: string): void {
+    wrapSqlite('update password', () => {
+      this.db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(passwordHash, userId);
+    });
+  }
+
+  /** Cierra todas las sesiones de un usuario. */
+  deleteSessionsByUser(userId: string): void {
+    wrapSqlite('delete user sessions', () => {
+      this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
+    });
+  }
+
   insertSession(tokenHash: string, userId: string, createdAt: string, expiresAt: string): void {
     wrapSqlite('insert session', () => {
       this.db

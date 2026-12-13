@@ -144,3 +144,13 @@ Para **restaurar** una copia:
 2. Mueve a un lado `data/expenses.db` y borra `data/expenses.db-wal` y `data/expenses.db-shm` (o los de tu `DB_PATH`).
 3. Copia `data/backups/expenses-AAAA-MM-DD.db` a `DB_PATH`.
 4. Arranca el servidor y comprueba que puedes iniciar sesión y ves tus datos.
+
+## Restablecer una contraseña
+
+No hay recuperación por correo. Si alguien olvida su contraseña, quien administra el servidor puede restablecerla desde el equipo donde corre la aplicación (usa `DB_PATH`, igual que el servidor):
+
+```bash
+npm run reset-password -- persona@example.com
+```
+
+Pide la contraseña nueva dos veces, sin mostrarla en pantalla, con las mismas reglas que el registro (8 a 128 caracteres). Cambia la contraseña y **cierra todas las sesiones** de esa cuenta. Si no hay terminal, se puede pasar con la variable `RESET_PASSWORD_NEW` (queda en el entorno del proceso: úsala solo en un equipo de confianza). Si el correo no existe no cambia nada. Funciona con el servidor encendido o apagado; no crea la base si no existe.

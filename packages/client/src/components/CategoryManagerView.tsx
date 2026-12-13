@@ -122,7 +122,7 @@ export function CategoryManagerView() {
         <ErrorList id="new-category-errors" messages={createErrors} />
       </form>
 
-      {categories.isPending && <p className="text-sm text-slate-500">Cargando categorías…</p>}
+      {categories.isPending && <p className="text-sm text-slate-400">Cargando categorías…</p>}
       {categories.isError && (
         <div role="alert" className={ERROR_BOX_CLASS}>
           {apiErrorMessages(categories.error).map((m) => (
@@ -134,7 +134,7 @@ export function CategoryManagerView() {
       {categories.data && (
         <ul
           aria-label="Lista de categorías"
-          className="m-0 list-none divide-y divide-slate-100 rounded-lg p-0 ring-1 ring-slate-200"
+          className="m-0 list-none divide-y divide-slate-800 rounded-lg p-0 ring-1 ring-slate-700"
         >
           {categories.data.map((category) => {
             const isEditing = editingId === category.id;
@@ -168,7 +168,7 @@ export function CategoryManagerView() {
                 ) : (
                   <>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-medium text-slate-900">{category.name}</span>
+                      <span className="font-medium text-slate-100">{category.name}</span>
                       <div className="flex flex-wrap items-center gap-2">
                         <Button
                           variant="ghost"
@@ -182,7 +182,7 @@ export function CategoryManagerView() {
                           <span
                             role="group"
                             aria-label={`Confirmar eliminación de ${category.name}`}
-                            className="inline-flex flex-wrap items-center gap-2 rounded-md bg-red-50 px-3 py-1 text-sm text-red-800 ring-1 ring-red-200"
+                            className="inline-flex flex-wrap items-center gap-2 rounded-md bg-red-950/60 px-3 py-1 text-sm text-red-200 ring-1 ring-red-800"
                           >
                             ¿Eliminar «{category.name}»?
                             <Button
@@ -199,9 +199,8 @@ export function CategoryManagerView() {
                           </span>
                         ) : (
                           <Button
-                            variant="ghost"
+                            variant="dangerGhost"
                             size="sm"
-                            className="text-red-700 hover:bg-red-50"
                             onClick={() => {
                               setConfirmingId(category.id);
                               setRowError(null);

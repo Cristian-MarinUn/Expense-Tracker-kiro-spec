@@ -221,7 +221,7 @@ export function BudgetManagerView() {
 
   const selectedCategory = form.categoryId || categoryList[0]?.id || '';
 
-  const errorBox = `${ERROR_BOX_CLASS} rounded-md border border-red-200 bg-red-50 px-3 py-2`;
+  const errorBox = `${ERROR_BOX_CLASS} rounded-md border border-red-800 bg-red-950/60 px-3 py-2`;
 
   return (
     <section aria-labelledby="budgets-heading">
@@ -231,7 +231,7 @@ export function BudgetManagerView() {
         onSubmit={handleSubmit}
         noValidate
         aria-label="Formulario de presupuesto"
-        className="mb-4 grid gap-4 rounded-lg bg-slate-50 p-4 ring-1 ring-slate-200 sm:grid-cols-2"
+        className="mb-4 grid gap-4 rounded-lg bg-slate-800/50 p-4 ring-1 ring-slate-700 sm:grid-cols-2"
       >
         <h3 className={`${SECTION_TITLE_CLASS} mb-0 sm:col-span-2`}>
           {editingId === null ? 'Nuevo presupuesto' : 'Editar presupuesto'}
@@ -353,13 +353,13 @@ export function BudgetManagerView() {
       </form>
 
       {success !== null && (
-        <p role="status" className="mb-4 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">
+        <p role="status" className="mb-4 rounded-md border border-green-800 bg-green-950/60 px-3 py-2 text-sm text-green-200">
           {success}
         </p>
       )}
 
       <h3 id="budget-list-heading" className={`${SECTION_TITLE_CLASS} mt-6`}>Presupuestos definidos</h3>
-      {budgets.isPending && <p role="status" className="text-sm text-slate-500">Cargando presupuestos…</p>}
+      {budgets.isPending && <p role="status" className="text-sm text-slate-400">Cargando presupuestos…</p>}
       {budgets.isError && (
         <p role="alert" className={errorBox}>{apiErrorMessages(budgets.error).join(' ')}</p>
       )}
@@ -374,7 +374,7 @@ export function BudgetManagerView() {
       {budgets.data !== undefined && budgets.data.length > 0 && (
         <ul
           aria-labelledby="budget-list-heading"
-          className="m-0 list-none divide-y divide-slate-100 rounded-lg p-0 ring-1 ring-slate-200"
+          className="m-0 list-none divide-y divide-slate-800 rounded-lg p-0 ring-1 ring-slate-700"
         >
           {budgets.data.map((budget) => (
             <li
@@ -398,9 +398,8 @@ export function BudgetManagerView() {
                   Editar
                 </Button>
                 <Button
-                  variant="ghost"
+                  variant="dangerGhost"
                   size="sm"
-                  className="text-red-700 hover:bg-red-50"
                   disabled={deleteBudget.isPending}
                   onClick={() => {
                     handleDelete(budget);
@@ -433,7 +432,7 @@ export function BudgetManagerView() {
             ))}
           </Select>
         </div>
-        {alerts.isPending && <p role="status" className="text-sm text-slate-500">Cargando alertas…</p>}
+        {alerts.isPending && <p role="status" className="text-sm text-slate-400">Cargando alertas…</p>}
         {alerts.isError && (
           <p role="alert" className={errorBox}>{apiErrorMessages(alerts.error).join(' ')}</p>
         )}
@@ -450,19 +449,19 @@ export function BudgetManagerView() {
                   data-level={alert.level}
                   className={`rounded-lg border px-4 py-3 text-sm ${
                     exceeded
-                      ? 'border-red-200 bg-red-50 text-red-900'
-                      : 'border-amber-300 bg-amber-50 text-amber-900'
+                      ? 'border-red-800 bg-red-950/60 text-red-200'
+                      : 'border-amber-700 bg-amber-950/60 text-amber-200'
                   }`}
                 >
                   <strong>{categoryName(alert.categoryId)}</strong>
                   {budget !== undefined && ` (${budget.periodStart} a ${budget.periodEnd})`}:{' '}
                   {describeAlert(alert)}
                   <div
-                    className={`mt-2 h-2 overflow-hidden rounded-full ${exceeded ? 'bg-red-100' : 'bg-amber-100'}`}
+                    className={`mt-2 h-2 overflow-hidden rounded-full ring-1 ring-inset ${exceeded ? 'bg-red-950 ring-red-500' : 'bg-amber-950 ring-amber-700'}`}
                     aria-hidden="true"
                   >
                     <div
-                      className={`h-full rounded-full ${exceeded ? 'bg-red-600' : 'bg-amber-500'}`}
+                      className={`h-full rounded-full ${exceeded ? 'bg-red-500' : 'bg-amber-500'}`}
                       style={{ width: `${String(percent)}%` }}
                     />
                   </div>

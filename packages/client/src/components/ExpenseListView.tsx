@@ -95,7 +95,7 @@ export function ExpenseListView() {
         role="search"
         aria-label="Filtros de gastos"
         onSubmit={(e) => e.preventDefault()}
-        className="mb-4 grid gap-3 rounded-lg bg-slate-50 p-4 ring-1 ring-slate-200 sm:grid-cols-2 lg:grid-cols-4"
+        className="mb-4 grid gap-3 rounded-lg bg-slate-800/50 p-4 ring-1 ring-slate-700 sm:grid-cols-2 lg:grid-cols-4"
       >
         <div>
           <label htmlFor={ids.cat} className={LABEL_CLASS}>Categoría</label>
@@ -139,7 +139,7 @@ export function ExpenseListView() {
       </form>
 
       {errors.length > 0 && (
-        <div role="alert" className={`${ERROR_BOX_CLASS} mb-3 rounded-md border border-red-200 bg-red-50 px-3 py-2`}>
+        <div role="alert" className={`${ERROR_BOX_CLASS} mb-3 rounded-md border border-red-800 bg-red-950/60 px-3 py-2`}>
           {errors.map((m) => (
             <p key={m}>{m}</p>
           ))}
@@ -154,10 +154,10 @@ export function ExpenseListView() {
             {hasCriteria ? NO_MATCHES_MESSAGE : 'Aún no hay gastos registrados.'}
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-lg ring-1 ring-slate-200">
+          <div className="overflow-x-auto rounded-lg ring-1 ring-slate-700">
             <table className="w-full min-w-[40rem] border-collapse text-sm">
               <caption className="sr-only">Listado de gastos</caption>
-              <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+              <thead className="bg-slate-800/50 text-left text-xs font-semibold uppercase tracking-wide text-slate-300">
                 <tr>
                   <th scope="col" className="px-4 py-3">Fecha</th>
                   <th scope="col" className="px-4 py-3">Categoría</th>
@@ -166,12 +166,12 @@ export function ExpenseListView() {
                   <th scope="col" className="px-4 py-3 text-right">Acciones</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-800">
                 {list.map((expense) => (
-                  <tr key={expense.id} className="hover:bg-slate-50">
+                  <tr key={expense.id} className="hover:bg-slate-800/60">
                     <td className="whitespace-nowrap px-4 py-3">{expense.date}</td>
                     <td className="px-4 py-3">{nameOf(expense.categoryId)}</td>
-                    <td className="px-4 py-3 text-slate-600">{expense.description}</td>
+                    <td className="px-4 py-3 text-slate-300">{expense.description}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums">
                       {formatCents(expense.amount)}
                     </td>
@@ -185,9 +185,8 @@ export function ExpenseListView() {
                         Editar
                       </Button>{' '}
                       <Button
-                        variant="ghost"
+                        variant="dangerGhost"
                         size="sm"
-                        className="text-red-700 hover:bg-red-50"
                         aria-label={`Eliminar gasto del ${expense.date} por ${formatCents(expense.amount)}`}
                         onClick={() => setDeleting(expense)}
                       >

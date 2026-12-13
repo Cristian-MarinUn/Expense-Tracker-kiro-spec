@@ -76,7 +76,7 @@ export function DeleteConfirmDialog({
   const errorMessages = mutation.isError ? apiErrorMessages(mutation.error) : [];
 
   return (
-    <div className="dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+    <div className="dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
       <div
         ref={dialogRef}
         role="alertdialog"
@@ -84,25 +84,25 @@ export function DeleteConfirmDialog({
         aria-labelledby={titleId}
         aria-describedby={descId}
         onKeyDown={handleKeyDown}
-        className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl ring-1 ring-slate-200"
+        className="w-full max-w-md rounded-xl bg-slate-900 p-6 shadow-xl ring-1 ring-slate-700"
       >
-        <h2 id={titleId} className="mb-2 text-lg font-semibold text-slate-900">Eliminar gasto</h2>
+        <h2 id={titleId} className="mb-2 text-lg font-semibold text-slate-100">Eliminar gasto</h2>
 
         {done ? (
-          <p role="status" className="mb-4 text-sm text-green-700">{DELETE_SUCCESS_MESSAGE}</p>
+          <p role="status" className="mb-4 text-sm text-green-300">{DELETE_SUCCESS_MESSAGE}</p>
         ) : (
           <>
-            <p id={descId} className="mb-4 text-sm text-slate-600">
+            <p id={descId} className="mb-4 text-sm text-slate-300">
               ¿Desea eliminar este gasto? Esta acción no se puede deshacer.
             </p>
-            <dl className="mb-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-md bg-slate-50 p-3 text-sm">
-              <dt className="font-medium text-slate-600">Monto</dt>
+            <dl className="mb-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-md bg-slate-800/50 p-3 text-sm">
+              <dt className="font-medium text-slate-300">Monto</dt>
               <dd className="m-0 font-semibold tabular-nums">{formatCents(expense.amount)}</dd>
-              <dt className="font-medium text-slate-600">Categoría</dt>
+              <dt className="font-medium text-slate-300">Categoría</dt>
               <dd className="m-0">{categoryName}</dd>
-              <dt className="font-medium text-slate-600">Fecha</dt>
+              <dt className="font-medium text-slate-300">Fecha</dt>
               <dd className="m-0">{expense.date}</dd>
-              <dt className="font-medium text-slate-600">Descripción</dt>
+              <dt className="font-medium text-slate-300">Descripción</dt>
               <dd className="m-0">{expense.description === '' ? '—' : expense.description}</dd>
             </dl>
           </>

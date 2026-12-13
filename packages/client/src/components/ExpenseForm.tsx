@@ -142,7 +142,7 @@ export function ExpenseForm({ expense, onSaved, onCancel }: ExpenseFormProps) {
       onSubmit={handleSubmit}
       noValidate
       aria-label={isEdit ? 'Editar gasto' : 'Nuevo gasto'}
-      className="mb-6 grid gap-4 rounded-lg border border-indigo-100 bg-indigo-50/50 p-4 sm:grid-cols-2"
+      className="mb-6 grid gap-4 rounded-lg border border-slate-700 bg-slate-800/40 p-4 sm:grid-cols-2"
     >
       <div>
         <label htmlFor="expense-amount" className={LABEL_CLASS}>Monto</label>

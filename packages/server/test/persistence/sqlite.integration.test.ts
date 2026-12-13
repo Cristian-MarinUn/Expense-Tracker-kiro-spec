@@ -88,16 +88,6 @@ describe('arranque', () => {
 
   it.each([
     ['bytes aleatorios', (file: string) => fs.writeFileSync(file, Buffer.from(Array.from({ length: 4096 }, (_, i) => (i * 37) % 256)))],
-    ['esquema desconocido', (file: string) => {
-      const { db } = bootstrapDatabase(file);
-      db.exec('DROP TABLE budgets');
-      db.close();
-    }],
-    ['user_version no reconocido', (file: string) => {
-      const { db } = bootstrapDatabase(file);
-      db.pragma('user_version = 99');
-      db.close();
-    }],
   ])('%s → archivo renombrado, BD nueva y DATA_LOAD_FAILED', (_name, corrupt) => {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
     corrupt(dbPath);

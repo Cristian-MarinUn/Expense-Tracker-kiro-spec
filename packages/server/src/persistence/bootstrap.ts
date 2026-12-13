@@ -4,9 +4,12 @@
 //   al registrar a cada usuario; Req 4.7, 8.2).
 // - Archivo existente → `PRAGMA quick_check`, `user_version` reconocido y tablas
 //   esperadas; copia de seguridad y migraciones pendientes en orden (Req 8.1).
-// - Archivo corrupto o cualquier excepción → cerrar la conexión, renombrar el archivo
-//   (y sus ficheros `-wal`) a `<archivo>.corrupt-TIMESTAMP`, crear una BD nueva
-//   y devolver `dataLoadError = DATA_LOAD_FAILED` (Req 8.5).
+// - Archivo ilegible (no es una BD SQLite) o que no supera `quick_check` → cerrar la conexión,
+//   renombrar el archivo (y sus ficheros `-wal`) a `<archivo>.corrupt-TIMESTAMP`, crear una BD
+//   nueva y devolver `dataLoadError = DATA_LOAD_FAILED` (Req 8.5).
+// - Cualquier otro fallo (versión de esquema desconocida o posterior, tablas que faltan, fallo al
+//   copiar antes de migrar, migración que lanza, BD bloqueada...) NO indica corrupción: se aborta
+//   el arranque con `BootstrapError` y el archivo queda intacto, sin moverse ni borrarse.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -59,6 +62,20 @@ const MEMORY = ':memory:';
 /** Ficheros auxiliares de SQLite en modo WAL. */
 const SIDECAR_SUFFIXES = ['-wal', '-shm', '-journal'] as const;
 
+/**
+ * El arranque se aborta sin tocar el archivo de la BD. El mensaje está en español y explica qué
+ * revisar; la causa original va en `cause`.
+ */
+export class BootstrapError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = 'BootstrapError';
+  }
+}
+
+/** Fallo que sí significa que el archivo está dañado o no es una BD SQLite. */
+class CorruptDatabaseError extends Error {}
+
 /** Abre la BD en `filename` siguiendo la secuencia de arranque del diseño. */
 export function bootstrapDatabase(
   filename: string,
@@ -74,14 +91,12 @@ export function bootstrapDatabase(
 
   let db: SqliteDatabase | undefined;
   try {
-    db = openDatabase(filename);
+    db = openOrFlagCorrupt(filename);
     verifyIntegrity(db, targetVersion);
-    backupBeforeMigration(db, filename, targetVersion);
-    runMigrations(db, migrations, targetVersion);
-    return { db };
   } catch (err) {
-    // Windows no permite renombrar un archivo abierto: cerrar antes de moverlo.
     closeQuietly(db);
+    if (!(err instanceof CorruptDatabaseError)) throw abort(filename, err);
+    // Windows no permite renombrar un archivo abierto: cerrado arriba antes de moverlo.
     const corruptBackupPath = moveCorruptFiles(filename, now());
     console.error(
       `[bootstrap] No se pudo cargar la BD "${filename}"; movida a "${corruptBackupPath}".`,
@@ -92,6 +107,45 @@ export function bootstrapDatabase(
       dataLoadError: domainError(ErrorCode.DATA_LOAD_FAILED),
       corruptBackupPath,
     };
+  }
+
+  try {
+    backupBeforeMigration(db, filename, targetVersion);
+    runMigrations(db, migrations, targetVersion);
+    return { db };
+  } catch (err) {
+    closeQuietly(db);
+    throw abort(filename, err);
+  }
+}
+
+/** Error de arranque que deja el archivo como estaba. */
+function abort(filename: string, cause: unknown): BootstrapError {
+  const detail = cause instanceof Error ? cause.message : String(cause);
+  return new BootstrapError(
+    `No se pudo arrancar con la BD "${filename}": ${detail}. ` +
+      'El archivo no se ha movido ni borrado. Revisa el motivo (¿versión anterior del código, ' +
+      'disco lleno o sin permisos, otro proceso usando la BD?) y vuelve a arrancar; si hay ' +
+      `migración pendiente, la copia previa está en "${filename}.pre-migracion-vN".`,
+    { cause },
+  );
+}
+
+/** Códigos de better-sqlite3 que indican que el archivo no es una BD legible. */
+const CORRUPT_CODES = new Set(['SQLITE_NOTADB', 'SQLITE_CORRUPT']);
+
+function isCorruptCode(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && (CORRUPT_CODES.has(code) || code.startsWith('SQLITE_CORRUPT_'));
+}
+
+/** Abre la BD; si el archivo no es SQLite lanza `CorruptDatabaseError`, el resto se propaga. */
+function openOrFlagCorrupt(filename: string): SqliteDatabase {
+  try {
+    return openDatabase(filename);
+  } catch (err) {
+    if (isCorruptCode(err)) throw new CorruptDatabaseError(String(err), { cause: err });
+    throw err;
   }
 }
 
@@ -132,14 +186,26 @@ function backupBeforeMigration(db: SqliteDatabase, filename: string, targetVersi
   fs.copyFileSync(filename, `${filename}.pre-migracion-v${current}`);
 }
 
-/** Lanza si la BD no supera quick_check, tiene una versión desconocida o le faltan tablas. */
+/**
+ * Lanza `CorruptDatabaseError` si la BD no supera quick_check; con una versión desconocida o
+ * tablas que faltan lanza un Error normal (no es corrupción: no se mueve el archivo).
+ */
 function verifyIntegrity(db: SqliteDatabase, targetVersion: number): void {
-  const check = db.pragma('quick_check', { simple: true });
-  if (check !== 'ok') throw new Error(`quick_check falló: ${String(check)}`);
+  let check: unknown;
+  try {
+    check = db.pragma('quick_check', { simple: true });
+  } catch (err) {
+    if (isCorruptCode(err)) throw new CorruptDatabaseError(`quick_check falló: ${String(err)}`, { cause: err });
+    throw err;
+  }
+  if (check !== 'ok') throw new CorruptDatabaseError(`quick_check falló: ${String(check)}`);
 
   const version = readSchemaVersion(db);
   if (!Number.isInteger(version) || version < 1 || version > targetVersion) {
-    throw new Error(`user_version no reconocido: ${version}`);
+    throw new Error(
+      `user_version ${version} no reconocido (el código soporta hasta la versión ${targetVersion}; ` +
+        'quizá el archivo lo creó una versión más nueva de la aplicación)',
+    );
   }
 
   const rows = db

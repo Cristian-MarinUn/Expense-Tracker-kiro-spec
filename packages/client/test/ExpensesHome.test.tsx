@@ -378,9 +378,9 @@ describe('presupuestos', () => {
     const many = Array.from({ length: 7 }, (_, i) => budget(`b-${String(i)}`, i === 0 ? FOOD.id : `cat-x${String(i)}`, '10.00'));
     const cats = Array.from({ length: 6 }, (_, i) => ({ id: `cat-x${String(i + 1)}`, name: `Extra ${String(i + 1)}`, isSeed: false }));
     setup({ 'GET /api/categories': () => ({ status: 200, body: [SEED, FOOD, ...cats] }) }, many);
-    // La lista de casillas y la de la ventana muestran todos, no solo 4.
+    // Las casillas muestran TODAS las categorías (8), no solo las que tienen presupuesto (7).
     const list = await screen.findByRole('list', { name: 'Categorías en el gráfico' });
-    await waitFor(() => expect(within(list).getAllByRole('checkbox')).toHaveLength(7));
+    await waitFor(() => expect(within(list).getAllByRole('checkbox')).toHaveLength(8));
 
     fireEvent.click(screen.getByRole('button', { name: 'Editar presupuestos y categorías' }));
     const manage = await screen.findByRole('dialog', { name: 'Gestionar presupuestos y categorías' });
@@ -403,6 +403,20 @@ describe('presupuestos', () => {
     setup({ 'GET /api/config': () => ({ status: 200, body: { budgetsEnabled: false } }) });
     await screen.findByRole('heading', { name: 'Gastado este mes' });
     expect(screen.queryByRole('button', { name: 'añadir presupuesto' })).toBeNull();
+  });
+
+  it('una categoría sin presupuesto sale con su casilla marcada y la barra «Sin presupuesto»', async () => {
+    setup();
+    const list = await screen.findByRole('list', { name: 'Categorías en el gráfico' });
+    const box = within(list).getByRole('checkbox', { name: /General/ }) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    expect(within(list).getByText(/sin presupuesto/)).toBeTruthy();
+    const chart = screen.getByRole('list', { name: 'Gasto por presupuesto' });
+    expect(within(chart).getByText('General: sin presupuesto')).toBeTruthy();
+    // Una preferencia vieja que oculta otra categoría no oculta las nuevas.
+    fireEvent.click(box);
+    expect(within(chart).queryByText('General: sin presupuesto')).toBeNull();
+    expect(within(chart).getByText('Comida: gastado $ 30 cop de $ 100 cop')).toBeTruthy();
   });
 
   it('con los presupuestos desactivados las categorías se gestionan desde su tarjeta', async () => {

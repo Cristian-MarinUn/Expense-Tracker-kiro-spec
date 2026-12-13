@@ -15,6 +15,8 @@ export interface Bar {
   color: string;
   /** Importe gastado, en texto (se ofrece como ayuda al pasar el ratón). */
   valueLabel: string;
+  /** Categoría sin presupuesto: no hay barra que medir, se rotula «Sin presupuesto». */
+  noBudget?: boolean;
   /** Texto accesible completo de la barra. */
   description: string;
 }
@@ -59,6 +61,15 @@ export function BarChart({ bars, title }: { bars: Bar[]; title: string }) {
                     className="relative h-full min-w-0 flex-1"
                   >
                     <span className="sr-only">{bar.description}</span>
+                    {bar.noBudget === true && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-0 bottom-1 flex justify-center text-[10px] text-slate-500 [writing-mode:vertical-rl]"
+                      >
+                        <span className="rotate-180">Sin presupuesto</span>
+                      </span>
+                    )}
+                    {bar.noBudget !== true && (
                     <span
                       aria-hidden="true"
                       className={`absolute inset-x-0 text-center text-[10px] font-semibold tabular-nums ${over ? 'text-rose-300' : 'text-slate-200'}`}
@@ -66,9 +77,10 @@ export function BarChart({ bars, title }: { bars: Bar[]; title: string }) {
                     >
                       {over ? '▲ ' : ''}{percent} %
                     </span>
+                    )}
                     <motion.div
                       aria-hidden="true"
-                      className="absolute inset-x-0 bottom-0 rounded-t-sm"
+                      className="absolute bottom-0 left-1/2 w-full max-w-7 -translate-x-1/2 rounded-t-sm"
                       style={{ backgroundColor: over ? '#fb7185' : bar.color }}
                       initial={reduce ? false : { height: '0%' }}
                       animate={{ height: `${String(height)}%` }}

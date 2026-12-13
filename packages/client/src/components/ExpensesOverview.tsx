@@ -175,21 +175,35 @@ export function ExpensesOverview() {
     }
   }
 
-  const bars: Bar[] = progress.items
-    .map((p, i) => ({ p, i }))
-    .filter(({ p }) => !hidden.has(p.budget.categoryId))
-    .map(({ p, i }) => {
-    const name = nameOf.get(p.budget.categoryId) ?? '—';
-    return {
-      label: name,
-      value: p.spent,
-      max: p.budget.limit,
-      color: seriesColor(i),
-      valueLabel: formatCop(p.spent, { suffix: false }),
-      key: p.budget.id,
-      description: `${name}: gastado ${formatCop(p.spent)} de ${formatCop(p.budget.limit)}`,
-    };
-  });
+  // Todas las categorías de la app (lista completa, no la de los presupuestos). Las casillas deciden
+  // cuáles se ven; por defecto todas, así una categoría nueva nunca queda oculta por una preferencia vieja.
+  const budgetOf = new Map(progress.items.map((p) => [p.budget.categoryId, p]));
+  const rows = (categories.data ?? []).map((c, i) => ({ id: c.id, name: c.name, color: seriesColor(i), progress: budgetOf.get(c.id) }));
+  const chartReady = budgetsEnabled && !progress.isPending && !progress.isError && rows.length > 0;
+  const bars: Bar[] = rows
+    .filter((r) => !hidden.has(r.id))
+    .map((r) =>
+      r.progress === undefined
+        ? {
+            label: r.name,
+            value: 0,
+            max: 0,
+            color: r.color,
+            valueLabel: 'sin presupuesto',
+            key: `cat-${r.id}`,
+            noBudget: true,
+            description: `${r.name}: sin presupuesto`,
+          }
+        : {
+            label: r.name,
+            value: r.progress.spent,
+            max: r.progress.budget.limit,
+            color: r.color,
+            valueLabel: formatCop(r.progress.spent, { suffix: false }),
+            key: r.progress.budget.id,
+            description: `${r.name}: gastado ${formatCop(r.progress.spent)} de ${formatCop(r.progress.budget.limit)}`,
+          },
+    );
 
   return (
     <div className="space-y-4" data-testid="expenses-overview">
@@ -227,27 +241,34 @@ export function ExpensesOverview() {
                 editar
               </Button>
             </div>
-            {hasBudgets ? (
+            {chartReady ? (
               <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(9rem,1fr)_auto] lg:items-start">
-                {bars.length > 0 ? (
-                  <BarChart title="Gasto por presupuesto" bars={bars} />
-                ) : (
-                  <p className="m-0 self-center text-sm text-slate-400">Marca una categoría para ver su barra.</p>
-                )}
+                <div className="min-w-0">
+                  {progress.items.length === 0 && (
+                    <p className="m-0 mb-2 text-sm text-slate-400">
+                      Aún no hay presupuestos vigentes. Usa «+ añadir» para crear el primero.
+                    </p>
+                  )}
+                  {bars.length > 0 ? (
+                    <BarChart title="Gasto por presupuesto" bars={bars} />
+                  ) : (
+                    <p className="m-0 self-center text-sm text-slate-400">Marca una categoría para ver su barra.</p>
+                  )}
+                </div>
                 <ul aria-label="Categorías en el gráfico" className="m-0 max-h-72 list-none space-y-1.5 lg:pt-8 overflow-y-auto p-0 pr-1 text-sm">
-                  {progress.items.map((p) => {
-                    const name = nameOf.get(p.budget.categoryId) ?? '—';
-                    const visible = !hidden.has(p.budget.categoryId);
+                  {rows.map((r) => {
+                    const visible = !hidden.has(r.id);
                     return (
-                      <li key={p.budget.id}>
+                      <li key={r.id}>
                         <label className={`flex min-w-0 cursor-pointer items-center gap-2 transition-colors ${visible ? 'text-slate-100' : 'text-slate-400 line-through decoration-slate-600'}`}>
                           <input
                             type="checkbox"
                             className="h-4 w-4 accent-indigo-500"
                             checked={visible}
-                            onChange={() => hidden.toggle(p.budget.categoryId)}
+                            onChange={() => hidden.toggle(r.id)}
                           />
-                          <span className="truncate">{name}</span>
+                          <span className="truncate">{r.name}</span>
+                          {r.progress === undefined && <span className="shrink-0 text-xs text-slate-500">· sin presupuesto</span>}
                         </label>
                       </li>
                     );

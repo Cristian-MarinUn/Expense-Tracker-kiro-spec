@@ -1,7 +1,8 @@
 // Parte alta de la pestaña Gastos: «Dinero restante» con su donut y «Presupuestos» con barras.
 // Solo usa datos que la aplicación ya tiene (resumen del mes y presupuestos vigentes).
 
-import { useMemo } from 'react';
+import { AnimatePresence } from 'motion/react';
+import { useMemo, useState } from 'react';
 import { type PeriodQuery } from '../api/api-client.js';
 import {
   useBudgetProgress,
@@ -16,6 +17,12 @@ import { formatCop } from '../viz/currency.js';
 import { DonutChart, type DonutSegment } from '../viz/DonutChart.js';
 import { seriesColor } from '../viz/palette.js';
 import { Reveal } from '../viz/Reveal.js';
+import { useStoredSet } from '../useStoredSet.js';
+import { BudgetAddDialog, BudgetEditDialog, DeleteBudgetDialog } from './BudgetDialogs.js';
+import { Button } from './ui/index.js';
+
+/** Categorías de presupuesto que la persona ocultó del gráfico (solo este navegador). */
+export const HIDDEN_BUDGETS_KEY = 'expense-tracker:hidden-budget-categories';
 
 const CARD = 'rounded-2xl border border-slate-700/70 bg-slate-900/70 p-5 shadow-lg shadow-black/20 ring-1 ring-white/5';
 
@@ -35,10 +42,17 @@ export function ExpensesOverview() {
   const total = useSummaryTotal(period);
   const byCategory = useSummaryByCategory(period);
   const progress = useBudgetProgress(today, budgetsEnabled);
+  const hidden = useStoredSet(HIDDEN_BUDGETS_KEY);
+  const [dialog, setDialog] = useState<'edit' | 'add' | { deleteId: string } | null>(null);
 
   const nameOf = useMemo(
     () => new Map((categories.data ?? []).map((c) => [c.id, c.name])),
     [categories.data],
+  );
+
+  const monthSpent = useMemo(
+    () => new Map((byCategory.data ?? []).map((item) => [item.categoryId, item.subtotal])),
+    [byCategory.data],
   );
 
   // Sin datos del mes no hay nada fiable que dibujar: la lista de gastos de abajo ya informa del error.
@@ -126,7 +140,10 @@ export function ExpensesOverview() {
     );
   }
 
-  const bars: Bar[] = progress.items.map((p, i) => {
+  const bars: Bar[] = progress.items
+    .map((p, i) => ({ p, i }))
+    .filter(({ p }) => !hidden.has(p.budget.categoryId))
+    .map(({ p, i }) => {
     const name = nameOf.get(p.budget.categoryId) ?? '—';
     return {
       label: name,
@@ -145,16 +162,91 @@ export function ExpensesOverview() {
           {remainingCard}
         </section>
       </Reveal>
-      {hasBudgets && (
+      {budgetsEnabled && !progress.isPending && (
         <Reveal delay={0.1}>
           <section aria-labelledby="overview-budgets" className={`${CARD} h-full`}>
-            <h2 id="overview-budgets" className="m-0 mb-4 text-sm font-medium text-slate-300">
-              Presupuestos
-            </h2>
-            <BarChart title="Gasto por presupuesto" bars={bars} />
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <h2 id="overview-budgets" className="m-0 text-sm font-medium text-slate-300">
+                Presupuestos
+              </h2>
+              <div className="flex items-center gap-2">
+                <Button variant="ghost" size="sm" aria-label="Editar presupuestos" onClick={() => setDialog('edit')}>
+                  editar
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  aria-label="Añadir presupuesto"
+                  className="rounded-full"
+                  onClick={() => setDialog('add')}
+                >
+                  + añadir
+                </Button>
+              </div>
+            </div>
+            {hasBudgets ? (
+              <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_auto]">
+                {bars.length > 0 ? (
+                  <BarChart title="Gasto por presupuesto" bars={bars} />
+                ) : (
+                  <p className="m-0 self-center text-sm text-slate-400">Marca una categoría para ver su barra.</p>
+                )}
+                <ul aria-label="Categorías en el gráfico" className="m-0 list-none space-y-1 p-0 text-sm">
+                  {progress.items.map((p) => {
+                    const name = nameOf.get(p.budget.categoryId) ?? '—';
+                    return (
+                      <li key={p.budget.id} className="flex items-center gap-2">
+                        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-slate-200">
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4 accent-indigo-500"
+                            checked={!hidden.has(p.budget.categoryId)}
+                            onChange={() => hidden.toggle(p.budget.categoryId)}
+                          />
+                          <span className="truncate">{name}</span>
+                        </label>
+                        <button
+                          type="button"
+                          aria-label={`Eliminar presupuesto de ${name}`}
+                          className="rounded p-1 text-slate-400 transition-colors hover:bg-red-950 hover:text-red-300"
+                          onClick={() => setDialog({ deleteId: p.budget.id })}
+                        >
+                          <span aria-hidden="true">×</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : (
+              <p className="m-0 rounded-md border border-dashed border-slate-600 px-4 py-8 text-center text-sm text-slate-400">
+                Aún no hay presupuestos vigentes. Usa «+ añadir» para crear el primero.
+              </p>
+            )}
           </section>
         </Reveal>
       )}
+      <AnimatePresence>
+        {dialog === 'edit' && (
+          <BudgetEditDialog key="edit" today={today} items={progress.items} monthSpent={monthSpent} onClose={() => setDialog(null)} />
+        )}
+        {dialog === 'add' && (
+          <BudgetAddDialog key="add" today={today} monthSpent={monthSpent} onClose={() => setDialog(null)} />
+        )}
+        {dialog !== null && typeof dialog === 'object' && (
+          (() => {
+            const target = progress.items.find((p) => p.budget.id === dialog.deleteId);
+            return target ? (
+              <DeleteBudgetDialog
+                key="delete"
+                budget={target.budget}
+                categoryName={nameOf.get(target.budget.categoryId) ?? '—'}
+                onClose={() => setDialog(null)}
+              />
+            ) : null;
+          })()
+        )}
+      </AnimatePresence>
     </div>
   );
 }

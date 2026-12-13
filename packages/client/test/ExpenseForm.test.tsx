@@ -89,7 +89,10 @@ describe('ExpenseForm', () => {
     await fillValid();
     submit();
     const fieldError = await screen.findByText(msg(ErrorCode.CATEGORY_NOT_FOUND));
-    expect(fieldError.closest('[role="alert"]')?.id).toBe('expense-categoryId-error');
+    // El id es único por formulario (puede haber varios a la vez); lo importante es que el campo lo referencie.
+    const alertId = fieldError.closest('[role="alert"]')?.id ?? '';
+    expect(alertId).toMatch(/-categoryId-error$/);
+    expect(category().getAttribute('aria-describedby')).toBe(alertId);
     expect(screen.getByText('Error sin campo')).toBeTruthy();
 
     // Al cambiar el campo, su error del servidor desaparece.

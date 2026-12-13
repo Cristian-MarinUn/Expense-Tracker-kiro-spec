@@ -76,3 +76,5 @@ export const ERROR_BOX_CLASS = 'mt-1 space-y-0.5 text-sm text-red-300 [&>p]:m-0'
 export const PAGE_TITLE_CLASS = 'mb-4 text-xl font-semibold tracking-tight text-slate-50';
 export const SECTION_TITLE_CLASS = 'mb-2 text-base font-semibold text-slate-100';
 export const EMPTY_CLASS = 'rounded-md border border-dashed border-slate-600 bg-slate-800/30 px-4 py-8 text-center text-sm text-slate-400';
+
+export { Dialog, type DialogProps } from './Dialog.js';

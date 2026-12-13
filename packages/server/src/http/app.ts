@@ -10,6 +10,8 @@
 
 import type { Clock, DomainError } from '@expense-tracker/shared';
 import { ErrorCode, domainError } from '@expense-tracker/shared';
+import fs from 'node:fs';
+import path from 'node:path';
 import express, { type Express, type RequestHandler, type Response, type Router } from 'express';
 
 import type { AuthService, AuthUser } from '../auth/auth-service.js';
@@ -70,6 +72,11 @@ export interface CreateAppOptions {
   routers?: readonly RouterRegistration[];
   /** Registro de errores no previstos. Por defecto `console.error`. */
   logError?: (message: string, error: unknown) => void;
+  /**
+   * Carpeta del cliente compilado. Si existe y tiene `index.html`, se sirve con fallback a
+   * `index.html` para las rutas que no son de /api. Sin ella solo se sirve la API.
+   */
+  clientDir?: string;
   /** Límite de intentos en registro y login (por IP). Por defecto 20 cada 15 minutos. */
   authRateLimit?: RateLimitOptions;
 }
@@ -140,6 +147,13 @@ export function createApp(deps: AppDeps, config: AppConfig, options: CreateAppOp
     app.use(registration.path, registration.create(deps, config));
   }
 
+  // Una ruta /api inexistente es siempre un 404 JSON (nunca el index.html del cliente).
+  app.use('/api', (_req, res) => {
+    sendDomainErrors(res, [domainError(ErrorCode.ROUTE_NOT_FOUND)]);
+  });
+
+  if (options.clientDir) serveClient(app, options.clientDir);
+
   // Debe ir después de todos los routers.
   app.use(createErrorMapper(options.logError));
   return app;
@@ -163,4 +177,21 @@ function sessionGate(deps: AppDeps, cookieSecure: boolean): RequestHandler {
     res.locals.services = deps.forUser(user.id);
     next();
   };
+}
+
+/** Sirve el cliente compilado y, para cualquier GET que no sea de /api, devuelve `index.html`. */
+function serveClient(app: Express, clientDir: string): void {
+  const root = path.resolve(clientDir);
+  const indexFile = path.join(root, 'index.html');
+  if (!fs.existsSync(indexFile)) return;
+
+  app.use(express.static(root, { index: false }));
+  app.get('/{*path}', (req, res, next) => {
+    // Un archivo con extensión que no existe (p. ej. /assets/viejo.js) es un 404 real.
+    if (path.extname(req.path) !== '') {
+      next();
+      return;
+    }
+    res.sendFile(indexFile);
+  });
 }

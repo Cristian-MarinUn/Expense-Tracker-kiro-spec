@@ -47,6 +47,7 @@ export enum ErrorCode {
   TOO_MANY_REQUESTS = 'TOO_MANY_REQUESTS',
   INVALID_JSON = 'INVALID_JSON',
   PAYLOAD_TOO_LARGE = 'PAYLOAD_TOO_LARGE',
+  ROUTE_NOT_FOUND = 'ROUTE_NOT_FOUND',
 }
 
 export interface DomainError {
@@ -182,6 +183,7 @@ export const ERROR_CATALOG: Readonly<Record<ErrorCode, ErrorDefinition>> = Objec
   },
   [ErrorCode.INVALID_JSON]: { message: 'El cuerpo de la petición no es un JSON válido.', httpStatus: 400 },
   [ErrorCode.PAYLOAD_TOO_LARGE]: { message: 'El cuerpo de la petición es demasiado grande.', httpStatus: 413 },
+  [ErrorCode.ROUTE_NOT_FOUND]: { message: 'La ruta no existe.', httpStatus: 404 },
 });
 
 export function errorMessage(code: ErrorCode): string {

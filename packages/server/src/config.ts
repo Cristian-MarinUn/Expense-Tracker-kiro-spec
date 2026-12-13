@@ -8,9 +8,13 @@
 // - PORT: puerto HTTP. Por defecto 3000.
 // - HOST: interfaz en la que escucha. Por defecto 127.0.0.1 (solo local); usa 0.0.0.0 para exponerlo.
 // - COOKIE_SECURE: marca la cookie de sesión como Secure (actívalo detrás de HTTPS). Por defecto false.
+// - CLIENT_DIR: carpeta del cliente compilado (`vite build`) que sirve el servidor. Por defecto
+//   `packages/client/dist-web` del monorepo; si no existe, solo se sirve la API.
 // - BACKUP_DIR: directorio de las copias diarias de la BD. Por defecto `data/backups`.
 // - BACKUP_KEEP: cuántas copias se conservan (entero >= 1). Por defecto 14.
 // - TRUST_PROXY: confía en X-Forwarded-For de un proxy inverso (para el límite de peticiones por IP).
+
+import { fileURLToPath } from 'node:url';
 
 export interface ServerConfig {
   budgetsEnabled: boolean;
@@ -23,11 +27,14 @@ export interface ServerConfig {
   trustProxy: boolean;
   backupDir: string;
   backupKeep: number;
+  clientDir: string;
 }
 
 export const DEFAULT_DB_PATH = 'data/expenses.db';
 export const DEFAULT_PORT = 3000;
 export const DEFAULT_HOST = '127.0.0.1';
+/** `packages/client/dist-web`, relativo a este archivo (src/ y dist/ están a la misma altura). */
+export const DEFAULT_CLIENT_DIR = fileURLToPath(new URL('../../client/dist-web', import.meta.url));
 export const DEFAULT_BACKUP_DIR = 'data/backups';
 export const DEFAULT_BACKUP_KEEP = 14;
 
@@ -50,6 +57,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     trustProxy: parseBoolean(env.TRUST_PROXY, 'TRUST_PROXY', false),
     backupDir: nonEmpty(env.BACKUP_DIR) ?? DEFAULT_BACKUP_DIR,
     backupKeep: parseBackupKeep(env.BACKUP_KEEP),
+    clientDir: nonEmpty(env.CLIENT_DIR) ?? DEFAULT_CLIENT_DIR,
   };
 }
 

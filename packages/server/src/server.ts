@@ -69,6 +69,7 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
       cookieSecure: config.cookieSecure,
       trustProxy: config.trustProxy,
     },
+    { clientDir: config.clientDir },
   );
 
   // Copia al arrancar y cada 24 h; las BD en memoria no se copian.

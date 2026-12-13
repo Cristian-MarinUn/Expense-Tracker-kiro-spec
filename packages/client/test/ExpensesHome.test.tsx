@@ -207,13 +207,20 @@ describe('tarjeta Ahorro', () => {
   });
 });
 
+/** «editar» de la tarjeta Presupuestos → «Editar» del presupuesto indicado en la lista. */
+async function openBudgetEditor(name = 'Comida') {
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar presupuestos y categorías' }));
+  const manage = await screen.findByRole('dialog', { name: 'Gestionar presupuestos y categorías' });
+  fireEvent.click(await within(manage).findByRole('button', { name: `Editar presupuesto de ${name}` }));
+  return screen.findByRole('dialog', { name: 'Editar presupuesto' });
+}
+
 describe('presupuestos', () => {
   it('«editar» muestra el restante del presupuesto elegido y guarda con PUT', async () => {
     const api = setup({
       'PUT /api/budgets/:id': () => ({ status: 200, body: budget('b-1', FOOD.id, '150.00') }),
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Editar presupuestos' }));
-    const d = await screen.findByRole('dialog', { name: 'Editar presupuesto' });
+    const d = await openBudgetEditor();
     expect((within(d).getByLabelText('Categoría') as HTMLSelectElement).value).toBe(FOOD.id);
     expect((within(d).getByLabelText('Monto límite') as HTMLInputElement).value).toBe('100.00');
     expect(within(d).getByText('Restante $ 70 cop')).toBeTruthy();
@@ -228,15 +235,16 @@ describe('presupuestos', () => {
       periodStart: '2025-06-01',
       periodEnd: '2025-06-30',
     });
-    await gone();
+    // Se cierra la ventana de edición y queda la de gestión.
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Editar presupuesto' })).toBeNull());
+    expect(screen.getByRole('dialog', { name: 'Gestionar presupuestos y categorías' })).toBeTruthy();
   });
 
   it('«editar» una categoría sin presupuesto crea uno del mes', async () => {
     const api = setup({
       'POST /api/budgets': () => ({ status: 201, body: budget('b-2', SEED.id, '80.00') }),
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Editar presupuestos' }));
-    const d = await screen.findByRole('dialog', { name: 'Editar presupuesto' });
+    const d = await openBudgetEditor();
     await within(d).findByRole('option', { name: 'General' });
     fireEvent.change(within(d).getByLabelText('Categoría'), { target: { value: SEED.id } });
     expect((within(d).getByLabelText('Monto límite') as HTMLInputElement).value).toBe('');
@@ -248,8 +256,7 @@ describe('presupuestos', () => {
 
   it('un límite inválido no se envía y muestra el error', async () => {
     const api = setup();
-    fireEvent.click(await screen.findByRole('button', { name: 'Editar presupuestos' }));
-    const d = await screen.findByRole('dialog', { name: 'Editar presupuesto' });
+    const d = await openBudgetEditor();
     fireEvent.change(within(d).getByLabelText('Monto límite'), { target: { value: 'abc' } });
     fireEvent.click(within(d).getByRole('button', { name: 'Guardar' }));
     expect(within(d).getByRole('alert')).toBeTruthy();
@@ -346,20 +353,44 @@ describe('presupuestos', () => {
     expect((within(list).getByRole('checkbox', { name: 'Comida' }) as HTMLInputElement).checked).toBe(true);
   });
 
-  it('la «×» pide confirmación y elimina el presupuesto', async () => {
+  it('ya no hay «×» junto a los nombres: se elimina desde «editar», con confirmación', async () => {
     const api = setup({ 'DELETE /api/budgets/:id': () => ({ status: 204 }) });
-    fireEvent.click(await screen.findByRole('button', { name: 'Eliminar presupuesto de Comida' }));
+    await screen.findByRole('list', { name: 'Categorías en el gráfico' });
+    expect(screen.queryByRole('button', { name: 'Eliminar presupuesto de Comida' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar presupuestos y categorías' }));
+    const manage = await screen.findByRole('dialog', { name: 'Gestionar presupuestos y categorías' });
+    fireEvent.click(await within(manage).findByRole('button', { name: 'Eliminar presupuesto de Comida' }));
     const d = await screen.findByRole('dialog', { name: 'Eliminar presupuesto' });
     expect(within(d).getByText('Comida')).toBeTruthy();
     // Cancelar no llama a la API.
     fireEvent.click(within(d).getByRole('button', { name: 'Cancelar' }));
-    await gone();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Eliminar presupuesto' })).toBeNull());
     expect(api.callsTo('DELETE', '/api/budgets/b-1')).toHaveLength(0);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Eliminar presupuesto de Comida' }));
+    fireEvent.click(within(manage).getByRole('button', { name: 'Eliminar presupuesto de Comida' }));
     const d2 = await screen.findByRole('dialog', { name: 'Eliminar presupuesto' });
     fireEvent.click(within(d2).getByRole('button', { name: 'Eliminar' }));
     await waitFor(() => expect(api.callsTo('DELETE', '/api/budgets/b-1')).toHaveLength(1));
+  });
+
+  it('la ventana «editar» lista todos los presupuestos y ofrece Categorías y Todos los periodos', async () => {
+    const many = Array.from({ length: 7 }, (_, i) => budget(`b-${String(i)}`, i === 0 ? FOOD.id : `cat-x${String(i)}`, '10.00'));
+    const cats = Array.from({ length: 6 }, (_, i) => ({ id: `cat-x${String(i + 1)}`, name: `Extra ${String(i + 1)}`, isSeed: false }));
+    setup({ 'GET /api/categories': () => ({ status: 200, body: [SEED, FOOD, ...cats] }) }, many);
+    // La lista de casillas y la de la ventana muestran todos, no solo 4.
+    const list = await screen.findByRole('list', { name: 'Categorías en el gráfico' });
+    await waitFor(() => expect(within(list).getAllByRole('checkbox')).toHaveLength(7));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar presupuestos y categorías' }));
+    const manage = await screen.findByRole('dialog', { name: 'Gestionar presupuestos y categorías' });
+    const items = within(await within(manage).findByRole('list', { name: 'Presupuestos vigentes' })).getAllByRole('listitem');
+    expect(items).toHaveLength(7);
+
+    fireEvent.click(within(manage).getByRole('tab', { name: 'Categorías' }));
+    expect(await within(manage).findByRole('heading', { name: /Categorías/ })).toBeTruthy();
+    fireEvent.click(within(manage).getByRole('tab', { name: 'Todos los periodos' }));
+    expect(await within(manage).findByRole('heading', { name: 'Presupuestos' })).toBeTruthy();
   });
 
   it('sin presupuestos vigentes invita a crear el primero', async () => {
@@ -372,6 +403,27 @@ describe('presupuestos', () => {
     setup({ 'GET /api/config': () => ({ status: 200, body: { budgetsEnabled: false } }) });
     await screen.findByRole('heading', { name: 'Gastado este mes' });
     expect(screen.queryByRole('button', { name: '+ añadir presupuesto' })).toBeNull();
+  });
+
+  it('con los presupuestos desactivados las categorías se gestionan desde su tarjeta', async () => {
+    setup({ 'GET /api/config': () => ({ status: 200, body: { budgetsEnabled: false } }) });
+    fireEvent.click(await screen.findByRole('button', { name: 'Gestionar categorías' }));
+    const d = await screen.findByRole('dialog', { name: 'Gestionar categorías' });
+    expect(within(d).queryByRole('tab', { name: 'Presupuestos' })).toBeNull();
+    expect(within(d).queryByRole('tab', { name: 'Todos los periodos' })).toBeNull();
+    expect(await within(d).findByRole('heading', { name: /Categorías/ })).toBeTruthy();
+  });
+});
+
+describe('lista de «editar» del gasto', () => {
+  it('muestra todos los gastos cargados, no solo los 8 más recientes', async () => {
+    const many = Array.from({ length: 12 }, (_, i) =>
+      expenseDto({ id: `e-${String(i)}`, amount: `${String(i + 1)}.00`, date: '2025-06-10', description: `G${String(i)}` }),
+    );
+    setup({ 'GET /api/expenses': () => ({ status: 200, body: many }) });
+    await screen.findByRole('option', { name: 'Comida' });
+    fireEvent.click(screen.getByRole('button', { name: 'Editar un gasto' }));
+    await waitFor(() => expect(screen.getAllByRole('radio')).toHaveLength(12));
   });
 });
 

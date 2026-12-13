@@ -4,7 +4,7 @@ export const SERIES_COLORS = [
   '#818cf8', // indigo-400
   '#34d399', // emerald-400
   '#fbbf24', // amber-400
-  '#fb7185', // rose-400
+  '#f472b6', // pink-400 (el rosa rojizo queda reservado para «superado»)
   '#38bdf8', // sky-400
   '#c084fc', // violet-400
 ] as const;

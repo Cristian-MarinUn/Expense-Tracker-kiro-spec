@@ -63,10 +63,12 @@ export interface BudgetEditDialogProps {
   items: BudgetProgress[];
   /** Gasto del mes por categoría, para categorías que aún no tienen presupuesto. */
   monthSpent: ReadonlyMap<string, Money>;
+  /** Categoría con la que se abre la ventana (por defecto, la del primer presupuesto). */
+  initialCategoryId?: string;
   onClose: () => void;
 }
 
-export function BudgetEditDialog({ today, items, monthSpent, onClose }: BudgetEditDialogProps) {
+export function BudgetEditDialog({ today, items, monthSpent, initialCategoryId, onClose }: BudgetEditDialogProps) {
   const categories = useCategories();
   const createBudget = useCreateBudget();
   const updateBudget = useUpdateBudget();
@@ -74,7 +76,7 @@ export function BudgetEditDialog({ today, items, monthSpent, onClose }: BudgetEd
 
   const existing = (categoryId: string): BudgetProgress | undefined =>
     items.find((p) => p.budget.categoryId === categoryId);
-  const initialId = items[0]?.budget.categoryId ?? list[0]?.id ?? '';
+  const initialId = initialCategoryId ?? items[0]?.budget.categoryId ?? list[0]?.id ?? '';
   const [chosenId, setCategoryId] = useState('');
   // Si las categorías llegaron después de abrir la ventana, se parte de la primera disponible.
   const categoryId = chosenId !== '' ? chosenId : initialId;

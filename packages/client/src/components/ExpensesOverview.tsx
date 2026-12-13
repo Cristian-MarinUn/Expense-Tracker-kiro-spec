@@ -18,7 +18,8 @@ import { DonutChart, type DonutSegment } from '../viz/DonutChart.js';
 import { seriesColor } from '../viz/palette.js';
 import { Reveal } from '../viz/Reveal.js';
 import { useStoredSet } from '../useStoredSet.js';
-import { BudgetAddDialog, BudgetEditDialog, DeleteBudgetDialog } from './BudgetDialogs.js';
+import { BudgetAddDialog } from './BudgetDialogs.js';
+import { ManageBudgetsDialog } from './ManageBudgetsDialog.js';
 import { Button, CARD_CLASS, CARD_TITLE_CLASS } from './ui/index.js';
 
 /** Categorías de presupuesto que la persona ocultó del gráfico (solo este navegador). */
@@ -43,7 +44,7 @@ export function ExpensesOverview() {
   const byCategory = useSummaryByCategory(period);
   const progress = useBudgetProgress(today, budgetsEnabled);
   const hidden = useStoredSet(HIDDEN_BUDGETS_KEY);
-  const [dialog, setDialog] = useState<'edit' | 'add' | { deleteId: string } | null>(null);
+  const [dialog, setDialog] = useState<'edit' | 'add' | null>(null);
 
   const nameOf = useMemo(
     () => new Map((categories.data ?? []).map((c) => [c.id, c.name])),
@@ -82,7 +83,7 @@ export function ExpensesOverview() {
     remainingCard = (
       <>
         <div className="min-w-0">
-          <h2 className={CARD_TITLE_CLASS}>Dinero restante</h2>
+          <h2 id="overview-main-title" className={CARD_TITLE_CLASS}>Dinero restante</h2>
           <p className="m-0 mt-1 text-xs text-slate-400">Presupuestos vigentes menos lo gastado</p>
           <AnimatedNumber
             value={remaining}
@@ -115,7 +116,7 @@ export function ExpensesOverview() {
     remainingCard = (
       <>
         <div className="min-w-0">
-          <h2 className={CARD_TITLE_CLASS}>Gastado este mes</h2>
+          <h2 id="overview-main-title" className={CARD_TITLE_CLASS}>Gastado este mes</h2>
           <p className="m-0 mt-1 text-xs text-slate-400">
             Define un presupuesto para ver aquí cuánto dinero te queda
           </p>
@@ -168,7 +169,7 @@ export function ExpensesOverview() {
   return (
     <div className="grid gap-4 lg:grid-cols-2" data-testid="expenses-overview">
       <Reveal className="h-full">
-        <section aria-label="Dinero restante" className={`${CARD} flex h-full flex-col-reverse items-center justify-between gap-5 sm:flex-row`}>
+        <section aria-labelledby="overview-main-title" className={`${CARD} flex h-full flex-col-reverse items-center justify-between gap-5 sm:flex-row`}>
           {remainingCard}
         </section>
       </Reveal>
@@ -180,7 +181,7 @@ export function ExpensesOverview() {
                 Presupuestos
               </h2>
               <div className="flex items-center gap-2">
-                <Button variant="ghost" size="sm" aria-label="Editar presupuestos" onClick={() => setDialog('edit')}>
+                <Button variant="ghost" size="sm" aria-label="Editar presupuestos y categorías" onClick={() => setDialog('edit')}>
                   editar
                 </Button>
                 <Button
@@ -201,7 +202,7 @@ export function ExpensesOverview() {
                 ) : (
                   <p className="m-0 self-center text-sm text-slate-400">Marca una categoría para ver su barra.</p>
                 )}
-                <ul aria-label="Categorías en el gráfico" className="m-0 list-none space-y-1 p-0 text-sm">
+                <ul aria-label="Categorías en el gráfico" className="m-0 max-h-48 list-none space-y-1 overflow-y-auto p-0 pr-1 text-sm">
                   {progress.items.map((p) => {
                     const name = nameOf.get(p.budget.categoryId) ?? '—';
                     return (
@@ -215,14 +216,6 @@ export function ExpensesOverview() {
                           />
                           <span className="truncate">{name}</span>
                         </label>
-                        <button
-                          type="button"
-                          aria-label={`Eliminar presupuesto de ${name}`}
-                          className="-my-1 rounded p-2 leading-none text-slate-400 transition-colors hover:bg-red-950 hover:text-red-300"
-                          onClick={() => setDialog({ deleteId: p.budget.id })}
-                        >
-                          <span aria-hidden="true">×</span>
-                        </button>
                       </li>
                     );
                   })}
@@ -240,25 +233,33 @@ export function ExpensesOverview() {
           </section>
         </Reveal>
       )}
+      {!budgetsEnabled && (
+        <Reveal delay={0.1} className="h-full">
+          <section aria-labelledby="overview-categories" className={`${CARD} flex h-full flex-col justify-center gap-3`}>
+            <h2 id="overview-categories" className={CARD_TITLE_CLASS}>Categorías</h2>
+            <p className="m-0 text-sm text-slate-400">Crea, renombra o elimina las categorías de tus gastos.</p>
+            <div>
+              <Button variant="secondary" size="sm" onClick={() => setDialog('edit')}>
+                Gestionar categorías
+              </Button>
+            </div>
+          </section>
+        </Reveal>
+      )}
       <AnimatePresence>
         {dialog === 'edit' && (
-          <BudgetEditDialog key="edit" today={today} items={progress.items} monthSpent={monthSpent} onClose={() => setDialog(null)} />
+          <ManageBudgetsDialog
+            key="edit"
+            today={today}
+            items={progress.items}
+            monthSpent={monthSpent}
+            nameOf={(id) => nameOf.get(id) ?? '—'}
+            budgetsEnabled={budgetsEnabled}
+            onClose={() => setDialog(null)}
+          />
         )}
         {dialog === 'add' && (
           <BudgetAddDialog key="add" today={today} monthSpent={monthSpent} onClose={() => setDialog(null)} />
-        )}
-        {dialog !== null && typeof dialog === 'object' && (
-          (() => {
-            const target = progress.items.find((p) => p.budget.id === dialog.deleteId);
-            return target ? (
-              <DeleteBudgetDialog
-                key="delete"
-                budget={target.budget}
-                categoryName={nameOf.get(target.budget.categoryId) ?? '—'}
-                onClose={() => setDialog(null)}
-              />
-            ) : null;
-          })()
         )}
       </AnimatePresence>
     </div>

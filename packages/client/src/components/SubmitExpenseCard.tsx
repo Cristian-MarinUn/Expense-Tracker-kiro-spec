@@ -11,9 +11,6 @@ import { Reveal } from '../viz/Reveal.js';
 import { ExpenseForm } from './ExpenseForm.js';
 import { Button, CARD_CLASS, CARD_TITLE_CLASS, Dialog, EMPTY_CLASS } from './ui/index.js';
 
-/** Cuántos gastos recientes ofrece la lista de «editar» (el listado completo está en «Ver gastos»). */
-export const PICKER_SIZE = 8;
-
 function EditExpensePicker({ onClose }: { onClose: () => void }) {
   const groupId = useId();
   const categories = useCategories();
@@ -21,7 +18,8 @@ function EditExpensePicker({ onClose }: { onClose: () => void }) {
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Expense | null>(null);
 
-  const recent = (query.data?.pages[0]?.items ?? []).slice(0, PICKER_SIZE);
+  // Todos los gastos cargados (más recientes primero); «Cargar más» trae las páginas siguientes.
+  const recent = (query.data?.pages ?? []).flatMap((page) => page.items);
   const selected = recent.find((e) => e.id === chosenId) ?? recent[0];
   const nameOf = (id: string) => (categories.data ?? []).find((c) => c.id === id)?.name ?? '—';
 
@@ -30,14 +28,16 @@ function EditExpensePicker({ onClose }: { onClose: () => void }) {
       <Dialog title="Editar gasto" size="md" onClose={onClose}>
         {query.isPending ? (
           <p role="status" className={EMPTY_CLASS}>Cargando gastos…</p>
+        ) : query.isError && recent.length === 0 ? (
+          <p role="alert" className={EMPTY_CLASS}>No se pudieron cargar los gastos. Inténtalo de nuevo.</p>
         ) : recent.length === 0 ? (
           <p role="status" className={EMPTY_CLASS}>Aún no hay gastos registrados.</p>
         ) : (
           <>
             <p id={`${groupId}-hint`} className="mb-3 mt-0 text-sm text-slate-300">
-              Elige el gasto que quieres modificar (los {PICKER_SIZE} más recientes).
+              Elige el gasto que quieres modificar.
             </p>
-            <div role="radiogroup" aria-labelledby={`${groupId}-hint`} className="space-y-2">
+            <div role="radiogroup" aria-labelledby={`${groupId}-hint`} className="max-h-80 space-y-2 overflow-y-auto pr-1">
               {recent.map((expense) => {
                 const active = expense.id === selected?.id;
                 return (
@@ -61,6 +61,13 @@ function EditExpensePicker({ onClose }: { onClose: () => void }) {
                 );
               })}
             </div>
+            {query.hasNextPage && (
+              <div className="mt-3 text-center">
+                <Button variant="secondary" onClick={() => void query.fetchNextPage()} disabled={query.isFetchingNextPage}>
+                  {query.isFetchingNextPage ? 'Cargando…' : 'Cargar más'}
+                </Button>
+              </div>
+            )}
           </>
         )}
         <div className="mt-5 flex justify-end gap-2">

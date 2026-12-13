@@ -37,6 +37,9 @@ jobs:
       - name: Pruebas
         run: npm test
 
+      - name: Compilación del cliente (vite build)
+        run: npm run build:client
+
   audit:
     name: Auditoría de dependencias
     runs-on: ubuntu-latest

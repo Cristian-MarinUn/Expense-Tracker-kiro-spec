@@ -15,7 +15,7 @@
 import type { DomainError } from '@expense-tracker/shared';
 import { Router, type Response } from 'express';
 
-import { userServices, type RouterRegistration } from './app.js';
+import { userServices, type RouterRegistration } from './context.js';
 import {
   expenseToDto,
   parseExpenseBody,

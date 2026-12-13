@@ -21,7 +21,7 @@ import {
 } from '@expense-tracker/shared';
 import { Router } from 'express';
 
-import { userServices, type RouterRegistration } from './app.js';
+import { userServices, type RouterRegistration } from './context.js';
 import { budgetAlertToDto, budgetToDto, parseBudgetBody, parsePeriodQuery } from './dto.js';
 import { sendDomainErrors } from './error-mapper.js';
 

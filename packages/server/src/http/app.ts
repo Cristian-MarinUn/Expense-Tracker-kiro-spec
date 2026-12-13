@@ -8,18 +8,13 @@
 //   4. GET /api/me, GET /api/config y los routers de dominio (`RouterRegistration`).
 //   5. ErrorMapper, siempre el último.
 
-import type { Clock, DomainError } from '@expense-tracker/shared';
+import type { DomainError } from '@expense-tracker/shared';
 import { ErrorCode, domainError } from '@expense-tracker/shared';
 import fs from 'node:fs';
 import path from 'node:path';
-import express, { type Express, type RequestHandler, type Response, type Router } from 'express';
+import express, { type Express, type RequestHandler } from 'express';
 
-import type { AuthService, AuthUser } from '../auth/auth-service.js';
-import type { ServerConfig } from '../config.js';
-import type { BudgetService } from '../domain/budget-service.js';
-import type { CategoryService } from '../domain/category-service.js';
-import type { ExpenseService } from '../domain/expense-service.js';
-import type { SummaryService } from '../domain/summary-service.js';
+import type { AuthUser } from '../auth/auth-service.js';
 import {
   SESSION_COOKIE,
   clearSessionCookie,
@@ -29,43 +24,11 @@ import {
 } from './auth-router.js';
 import { budgetsRouter } from './budgets-router.js';
 import { categoriesRouter } from './categories-router.js';
+import type { AppConfig, AppDeps, RouterRegistration } from './context.js';
 import { createErrorMapper, sendDomainErrors } from './error-mapper.js';
 import { expensesRouter } from './expenses-router.js';
 import type { RateLimitOptions } from './rate-limit.js';
 import { summaryRouter } from './summary-router.js';
-
-/** Servicios de dominio ligados a un usuario: solo leen y escriben sus propios datos. */
-export interface UserServices {
-  expenses: ExpenseService;
-  categories: CategoryService;
-  summary: SummaryService;
-  budgets: BudgetService;
-}
-
-/** Dependencias compartidas por todos los routers. */
-export interface AppDeps {
-  /** Cuentas y sesiones. */
-  auth: AuthService;
-  /** Crea los servicios de dominio de un usuario (barato: se llama en cada petición). */
-  forUser: (userId: string) => UserServices;
-  /** Fecha actual, p. ej. para el periodo por defecto de las alertas. */
-  clock: Clock;
-  /** Presente si el arranque no pudo cargar los datos existentes (Req 8.5). */
-  dataLoadError?: DomainError;
-}
-
-/** Parte de la configuración que afecta a la API. */
-export type AppConfig = Pick<ServerConfig, 'budgetsEnabled'> &
-  Partial<Pick<ServerConfig, 'cookieSecure' | 'trustProxy'>>;
-
-/**
- * Router de dominio a montar bajo `path` (p. ej. `/api/expenses`). `create` recibe las
- * dependencias y la configuración y devuelve un `express.Router`.
- */
-export interface RouterRegistration {
-  path: string;
-  create: (deps: AppDeps, config: AppConfig) => Router;
-}
 
 export interface CreateAppOptions {
   /** Routers de dominio. Por defecto `API_ROUTERS`. */
@@ -80,6 +43,11 @@ export interface CreateAppOptions {
   /** Límite de intentos en registro y login (por IP). Por defecto 20 cada 15 minutos. */
   authRateLimit?: RateLimitOptions;
 }
+
+// Los tipos compartidos viven en `context.ts` (los routers no pueden importar de este archivo
+// sin crear un ciclo); se reexportan aquí para no cambiar las importaciones existentes.
+export { userServices } from './context.js';
+export type { AppConfig, AppDeps, RouterRegistration, UserServices } from './context.js';
 
 /** Routers de dominio montados por defecto. */
 export const API_ROUTERS: readonly RouterRegistration[] = [
@@ -97,11 +65,6 @@ export interface StatusResponse {
 /** Respuesta de GET /api/config. */
 export interface ConfigResponse {
   budgetsEnabled: boolean;
-}
-
-/** Servicios del usuario autenticado de esta petición (los deja la puerta de sesión). */
-export function userServices(res: Response): UserServices {
-  return res.locals.services as UserServices;
 }
 
 /** Rutas bajo /api que no exigen sesión. */

@@ -1,0 +1,376 @@
+// Pantalla principal de Gastos con la estructura del boceto: formulario siempre visible, ventanas
+// «editar», «Ver gastos», presupuestos editables y tarjeta de Ahorro en espera.
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ExpensesHome } from '../src/components/ExpensesHome.js';
+import { HIDDEN_BUDGETS_KEY } from '../src/components/ExpensesOverview.js';
+import { FOOD, SEED, domainErrors, expenseDto, flush, mockApi, renderWithClient } from './helpers.js';
+
+const EXPENSES = [
+  expenseDto({ id: 'e-2', amount: '30.00', categoryId: FOOD.id, date: '2025-06-12', description: 'Cena' }),
+  expenseDto({ id: 'e-1', amount: '12.50', date: '2025-06-10', description: 'Café' }),
+];
+
+const budget = (id: string, categoryId: string, limit: string) => ({
+  id,
+  limit,
+  categoryId,
+  periodType: 'month',
+  periodStart: '2025-06-01',
+  periodEnd: '2025-06-30',
+});
+
+function setup(extra: Parameters<typeof mockApi>[0] = {}, budgets: unknown[] = [budget('b-1', FOOD.id, '100.00')]) {
+  const api = mockApi({
+    'GET /api/config': () => ({ status: 200, body: { budgetsEnabled: true } }),
+    'GET /api/categories': () => ({ status: 200, body: [SEED, FOOD] }),
+    'GET /api/expenses': () => ({ status: 200, body: EXPENSES }),
+    'GET /api/summary/total': () => ({ status: 200, body: { total: '42.50' } }),
+    'GET /api/summary/by-category': () => ({
+      status: 200,
+      body: [{ categoryId: FOOD.id, categoryName: FOOD.name, subtotal: '30.00' }],
+    }),
+    'GET /api/budgets': () => ({ status: 200, body: budgets }),
+    ...extra,
+  });
+  renderWithClient(<ExpensesHome />);
+  return api;
+}
+
+const dialog = () => screen.getByRole('dialog');
+const gone = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+beforeEach(() => {
+  window.localStorage.clear();
+});
+
+describe('formulario Submit Expense', () => {
+  it('está siempre visible, con tipo de gasto, monto, fecha y «Enviar»', async () => {
+    setup();
+    expect(screen.getByRole('heading', { name: 'Submit Expense' })).toBeTruthy();
+    expect(await screen.findByLabelText('Tipo de gasto')).toBeTruthy();
+    expect(screen.getByLabelText('Monto')).toBeTruthy();
+    expect(screen.getByLabelText('Fecha')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Enviar' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Nuevo gasto' })).toBeNull();
+  });
+
+  it('al enviar vacío muestra los errores de siempre y no llama a la API', async () => {
+    const api = setup();
+    await screen.findByRole('option', { name: 'Comida' });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+    expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
+    await flush();
+    expect(api.callsTo('POST', '/api/expenses')).toHaveLength(0);
+  });
+
+  it('envía el gasto, avisa y vacía el formulario para registrar otro', async () => {
+    const api = setup({
+      'POST /api/expenses': () => ({ status: 201, body: expenseDto({ id: 'e-9', amount: '5.00', categoryId: FOOD.id }) }),
+    });
+    await screen.findByRole('option', { name: 'Comida' });
+    fireEvent.change(screen.getByLabelText('Tipo de gasto'), { target: { value: FOOD.id } });
+    fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+    expect(await screen.findByText('Gasto registrado.')).toBeTruthy();
+    expect(api.callsTo('POST', '/api/expenses')[0]?.body).toMatchObject({ amount: '5', categoryId: FOOD.id });
+    expect((screen.getByLabelText('Monto') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Tipo de gasto') as HTMLSelectElement).value).toBe('');
+  });
+});
+
+describe('«editar» del gasto', () => {
+  it('lista los gastos recientes como «Categoría | $ monto | fecha» y abre la edición del elegido', async () => {
+    const api = setup({
+      'PUT /api/expenses/:id': () => ({ status: 200, body: expenseDto({ id: 'e-1', amount: '20.00' }) }),
+    });
+    await screen.findByRole('option', { name: 'Comida' });
+    fireEvent.click(screen.getByRole('button', { name: 'Editar un gasto' }));
+
+    const picker = await screen.findByRole('dialog', { name: 'Editar gasto' });
+    const options = await within(picker).findAllByRole('radio');
+    expect(options).toHaveLength(2);
+    expect(within(picker).getByText('Comida')).toBeTruthy();
+    expect(within(picker).getByText('$ 30 cop')).toBeTruthy();
+    expect(within(picker).getByText('2025-06-12')).toBeTruthy();
+    // El primero viene seleccionado; se elige el segundo.
+    expect((options[0] as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(options[1] as HTMLElement);
+    fireEvent.click(within(picker).getByRole('button', { name: 'Editar' }));
+
+    const edit = await screen.findByRole('dialog', { name: 'Editar gasto seleccionado' });
+    expect((within(edit).getByLabelText('Monto') as HTMLInputElement).value).toBe('12.50');
+    fireEvent.change(within(edit).getByLabelText('Monto'), { target: { value: '20' } });
+    fireEvent.click(within(edit).getByRole('button', { name: 'Guardar cambios' }));
+    await waitFor(() => expect(api.callsTo('PUT', '/api/expenses/e-1')).toHaveLength(1));
+    expect(api.callsTo('PUT', '/api/expenses/e-1')[0]?.body).toMatchObject({ amount: '20' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('con la validación de siempre: un monto inválido no se envía', async () => {
+    const api = setup();
+    await screen.findByRole('option', { name: 'Comida' });
+    fireEvent.click(screen.getByRole('button', { name: 'Editar un gasto' }));
+    await screen.findAllByRole('radio');
+    fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+    const edit = await screen.findByRole('dialog', { name: 'Editar gasto seleccionado' });
+    fireEvent.change(within(edit).getByLabelText('Monto'), { target: { value: '0' } });
+    fireEvent.click(within(edit).getByRole('button', { name: 'Guardar cambios' }));
+    expect(within(edit).getAllByRole('alert').length).toBeGreaterThan(0);
+    await flush();
+    expect(api.callsTo('PUT', '/api/expenses/e-2')).toHaveLength(0);
+  });
+
+  it('sin gastos lo dice y no deja pulsar Editar', async () => {
+    setup({ 'GET /api/expenses': () => ({ status: 200, body: [] }) });
+    await screen.findByRole('option', { name: 'Comida' });
+    fireEvent.click(screen.getByRole('button', { name: 'Editar un gasto' }));
+    expect(await screen.findByText('Aún no hay gastos registrados.')).toBeTruthy();
+    expect((within(dialog()).getByRole('button', { name: 'Editar' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('«Ver gastos»', () => {
+  it('el listado ya no está en la pantalla principal y se abre en un diálogo accesible', async () => {
+    setup();
+    await screen.findByRole('option', { name: 'Comida' });
+    expect(screen.queryByRole('table')).toBeNull();
+
+    const opener = screen.getByRole('button', { name: 'Ver gastos' });
+    opener.focus();
+    fireEvent.click(opener);
+    const d = await screen.findByRole('dialog', { name: 'Gastos registrados' });
+    expect(d.getAttribute('aria-modal')).toBe('true');
+    expect(await within(d).findByRole('table')).toBeTruthy();
+    expect(within(d).getByLabelText('Buscar en la descripción')).toBeTruthy();
+    expect(within(d).getByText('$ 30 cop')).toBeTruthy();
+    // El foco entra en el diálogo.
+    expect(d.contains(document.activeElement)).toBe(true);
+
+    fireEvent.keyDown(d, { key: 'Escape' });
+    await gone();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('se cierra con el botón Cerrar y pulsando fuera', async () => {
+    setup();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver gastos' }));
+    await screen.findByRole('dialog');
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar: Gastos registrados' }));
+    await gone();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ver gastos' }));
+    const d = await screen.findByRole('dialog');
+    fireEvent.mouseDown(d.parentElement as HTMLElement);
+    await gone();
+  });
+
+  it('atrapa el foco con Tab y Mayús+Tab', async () => {
+    setup();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver gastos' }));
+    const d = await screen.findByRole('dialog');
+    await within(d).findByRole('table');
+    const focusables = Array.from(d.querySelectorAll<HTMLElement>('button:not([disabled]), input, select, a[href]'));
+    const first = focusables[0] as HTMLElement;
+    const last = focusables[focusables.length - 1] as HTMLElement;
+    last.focus();
+    fireEvent.keyDown(last, { key: 'Tab' });
+    expect(document.activeElement).toBe(first);
+    first.focus();
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(last);
+  });
+
+  it('Editar y Eliminar siguen funcionando dentro del diálogo', async () => {
+    const api = setup({ 'DELETE /api/expenses/:id': () => ({ status: 204 }) });
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver gastos' }));
+    const d = await screen.findByRole('dialog', { name: 'Gastos registrados' });
+    fireEvent.click(await within(d).findByRole('button', { name: /Eliminar gasto del 2025-06-12/ }));
+    const confirm = await screen.findByRole('alertdialog');
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Eliminar' }));
+    await waitFor(() => expect(api.callsTo('DELETE', '/api/expenses/e-2')).toHaveLength(1));
+    // Escape en la confirmación no cierra también el listado.
+    fireEvent.click(await within(confirm).findByRole('button', { name: 'Cerrar' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(screen.getByRole('dialog', { name: 'Gastos registrados' })).toBeTruthy();
+  });
+});
+
+describe('tarjeta Ahorro', () => {
+  it('es solo un espacio «Próximamente», sin cifras ni llamadas a la API', async () => {
+    const api = setup();
+    const card = screen.getByRole('region', { name: 'Ahorro' });
+    expect(within(card).getByText('Próximamente')).toBeTruthy();
+    expect(card.textContent).not.toMatch(/\$|\d/);
+    await flush();
+    expect(api.calls.some((c) => c.path.includes('ahorro') || c.path.includes('saving'))).toBe(false);
+  });
+});
+
+describe('presupuestos', () => {
+  it('«editar» muestra el restante del presupuesto elegido y guarda con PUT', async () => {
+    const api = setup({
+      'PUT /api/budgets/:id': () => ({ status: 200, body: budget('b-1', FOOD.id, '150.00') }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar presupuestos' }));
+    const d = await screen.findByRole('dialog', { name: 'Editar presupuesto' });
+    expect((within(d).getByLabelText('Categoría') as HTMLSelectElement).value).toBe(FOOD.id);
+    expect((within(d).getByLabelText('Monto límite') as HTMLInputElement).value).toBe('100.00');
+    expect(within(d).getByText('Restante $ 70 cop')).toBeTruthy();
+
+    fireEvent.change(within(d).getByLabelText('Monto límite'), { target: { value: '150' } });
+    expect(within(d).getByText('Restante $ 120 cop')).toBeTruthy();
+    fireEvent.click(within(d).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(api.callsTo('PUT', '/api/budgets/b-1')).toHaveLength(1));
+    expect(api.callsTo('PUT', '/api/budgets/b-1')[0]?.body).toMatchObject({
+      limit: '150',
+      categoryId: FOOD.id,
+      periodStart: '2025-06-01',
+      periodEnd: '2025-06-30',
+    });
+    await gone();
+  });
+
+  it('«editar» una categoría sin presupuesto crea uno del mes', async () => {
+    const api = setup({
+      'POST /api/budgets': () => ({ status: 201, body: budget('b-2', SEED.id, '80.00') }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar presupuestos' }));
+    const d = await screen.findByRole('dialog', { name: 'Editar presupuesto' });
+    await within(d).findByRole('option', { name: 'General' });
+    fireEvent.change(within(d).getByLabelText('Categoría'), { target: { value: SEED.id } });
+    expect((within(d).getByLabelText('Monto límite') as HTMLInputElement).value).toBe('');
+    fireEvent.change(within(d).getByLabelText('Monto límite'), { target: { value: '80' } });
+    fireEvent.click(within(d).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(api.callsTo('POST', '/api/budgets')).toHaveLength(1));
+    expect(api.callsTo('POST', '/api/budgets')[0]?.body).toMatchObject({ categoryId: SEED.id, periodType: 'month' });
+  });
+
+  it('un límite inválido no se envía y muestra el error', async () => {
+    const api = setup();
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar presupuestos' }));
+    const d = await screen.findByRole('dialog', { name: 'Editar presupuesto' });
+    fireEvent.change(within(d).getByLabelText('Monto límite'), { target: { value: 'abc' } });
+    fireEvent.click(within(d).getByRole('button', { name: 'Guardar' }));
+    expect(within(d).getByRole('alert')).toBeTruthy();
+    await flush();
+    expect(api.callsTo('PUT', '/api/budgets/b-1')).toHaveLength(0);
+  });
+
+  it('«+ añadir» con un nombre nuevo crea la categoría y luego el presupuesto', async () => {
+    const order: string[] = [];
+    const api = setup({
+      'POST /api/categories': () => {
+        order.push('categoría');
+        return { status: 201, body: { id: 'cat-9', name: 'Ropa', isSeed: false } };
+      },
+      'POST /api/budgets': () => {
+        order.push('presupuesto');
+        return { status: 201, body: budget('b-9', 'cat-9', '90.00') };
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Añadir presupuesto' }));
+    const d = await screen.findByRole('dialog', { name: 'Añadir presupuesto' });
+    fireEvent.change(within(d).getByLabelText('Ingrese el nombre'), { target: { value: 'Ropa' } });
+    expect(within(d).getByText('Se creará la categoría «Ropa».')).toBeTruthy();
+    fireEvent.change(within(d).getByLabelText('Monto límite'), { target: { value: '90' } });
+    expect(within(d).getByText('Restante $ 90 cop')).toBeTruthy();
+    fireEvent.click(within(d).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(order).toEqual(['categoría', 'presupuesto']));
+    expect(api.callsTo('POST', '/api/budgets')[0]?.body).toMatchObject({ categoryId: 'cat-9', limit: '90' });
+    await gone();
+  });
+
+  it('«+ añadir» con una categoría existente no la vuelve a crear y calcula el restante con su gasto', async () => {
+    const api = setup({
+      'POST /api/budgets': () => ({ status: 201, body: budget('b-3', SEED.id, '40.00') }),
+    }, []);
+    fireEvent.click(await screen.findByRole('button', { name: 'Añadir presupuesto' }));
+    const d = await screen.findByRole('dialog', { name: 'Añadir presupuesto' });
+    await flush();
+    fireEvent.change(within(d).getByLabelText('Ingrese el nombre'), { target: { value: ' comida ' } });
+    fireEvent.change(within(d).getByLabelText('Monto límite'), { target: { value: '100' } });
+    expect(within(d).getByText('Restante $ 70 cop')).toBeTruthy();
+    fireEvent.click(within(d).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(api.callsTo('POST', '/api/budgets')).toHaveLength(1));
+    expect(api.callsTo('POST', '/api/categories')).toHaveLength(0);
+    expect(api.callsTo('POST', '/api/budgets')[0]?.body).toMatchObject({ categoryId: FOOD.id });
+  });
+
+  it('si el servidor rechaza el presupuesto (duplicado) muestra su error y no cierra', async () => {
+    setup({
+      'POST /api/budgets': () => domainErrors(409, { code: 'BUDGET_DUPLICATE', message: 'Ya existe un presupuesto para esa categoría y periodo.' }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Añadir presupuesto' }));
+    const d = await screen.findByRole('dialog', { name: 'Añadir presupuesto' });
+    await flush();
+    fireEvent.change(within(d).getByLabelText('Ingrese el nombre'), { target: { value: 'Comida' } });
+    fireEvent.change(within(d).getByLabelText('Monto límite'), { target: { value: '10' } });
+    fireEvent.click(within(d).getByRole('button', { name: 'Guardar' }));
+    expect(await within(d).findByText('Ya existe un presupuesto para esa categoría y periodo.')).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Añadir presupuesto' })).toBeTruthy();
+  });
+
+  it('la casilla de una categoría oculta o muestra su barra y se recuerda en localStorage', async () => {
+    setup();
+    const list = await screen.findByRole('list', { name: 'Categorías en el gráfico' });
+    const box = within(list).getByRole('checkbox', { name: 'Comida' }) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    expect(screen.getByText('Comida: gastado $ 30 cop de $ 100 cop')).toBeTruthy();
+
+    fireEvent.click(box);
+    expect(screen.queryByText('Comida: gastado $ 30 cop de $ 100 cop')).toBeNull();
+    expect(JSON.parse(window.localStorage.getItem(HIDDEN_BUDGETS_KEY) ?? '[]')).toEqual([FOOD.id]);
+    // «Dinero restante» sigue contando el presupuesto oculto.
+    expect(screen.getByText('Gastado $ 30 cop de $ 100 cop')).toBeTruthy();
+
+    fireEvent.click(box);
+    expect(screen.getByText('Comida: gastado $ 30 cop de $ 100 cop')).toBeTruthy();
+  });
+
+  it('recupera la preferencia guardada y tolera un valor corrupto', async () => {
+    window.localStorage.setItem(HIDDEN_BUDGETS_KEY, JSON.stringify([FOOD.id]));
+    const { unmount } = (() => {
+      setup();
+      return { unmount: () => undefined };
+    })();
+    unmount();
+    const list = await screen.findByRole('list', { name: 'Categorías en el gráfico' });
+    expect((within(list).getByRole('checkbox', { name: 'Comida' }) as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('con el almacenamiento corrupto arranca con todo visible', async () => {
+    window.localStorage.setItem(HIDDEN_BUDGETS_KEY, '{no es json');
+    setup();
+    const list = await screen.findByRole('list', { name: 'Categorías en el gráfico' });
+    expect((within(list).getByRole('checkbox', { name: 'Comida' }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('la «×» pide confirmación y elimina el presupuesto', async () => {
+    const api = setup({ 'DELETE /api/budgets/:id': () => ({ status: 204 }) });
+    fireEvent.click(await screen.findByRole('button', { name: 'Eliminar presupuesto de Comida' }));
+    const d = await screen.findByRole('dialog', { name: 'Eliminar presupuesto' });
+    expect(within(d).getByText('Comida')).toBeTruthy();
+    // Cancelar no llama a la API.
+    fireEvent.click(within(d).getByRole('button', { name: 'Cancelar' }));
+    await gone();
+    expect(api.callsTo('DELETE', '/api/budgets/b-1')).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar presupuesto de Comida' }));
+    const d2 = await screen.findByRole('dialog', { name: 'Eliminar presupuesto' });
+    fireEvent.click(within(d2).getByRole('button', { name: 'Eliminar' }));
+    await waitFor(() => expect(api.callsTo('DELETE', '/api/budgets/b-1')).toHaveLength(1));
+  });
+
+  it('sin presupuestos vigentes invita a crear el primero', async () => {
+    setup({}, []);
+    expect(await screen.findByText(/Aún no hay presupuestos vigentes/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Añadir presupuesto' })).toBeTruthy();
+  });
+
+  it('con los presupuestos desactivados no hay tarjeta de presupuestos', async () => {
+    setup({ 'GET /api/config': () => ({ status: 200, body: { budgetsEnabled: false } }) });
+    await screen.findByRole('heading', { name: 'Gastado este mes' });
+    expect(screen.queryByRole('button', { name: 'Añadir presupuesto' })).toBeNull();
+  });
+});

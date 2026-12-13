@@ -5,8 +5,7 @@ import { useConfig, useLogout, useMe, useSessionExpiry, useStatus, type AuthUser
 import { AuthScreen } from './components/AuthScreen.js';
 import { BudgetManagerView } from './components/BudgetManagerView.js';
 import { CategoryManagerView } from './components/CategoryManagerView.js';
-import { ExpenseListView } from './components/ExpenseListView.js';
-import { ExpensesOverview } from './components/ExpensesOverview.js';
+import { ExpensesHome } from './components/ExpensesHome.js';
 import { Button, EMPTY_CLASS } from './components/ui/index.js';
 import { SummaryPanel } from './components/SummaryPanel.js';
 
@@ -29,12 +28,7 @@ const MAIN_SECTIONS: { id: MainSection; label: string }[] = [
 function PanelContent({ tab }: { tab: TabId }) {
   switch (tab) {
     case 'expenses':
-      return (
-        <>
-          <ExpensesOverview />
-          <ExpenseListView />
-        </>
-      );
+      return <ExpensesHome />;
     case 'summary':
       return <SummaryPanel />;
     case 'categories':

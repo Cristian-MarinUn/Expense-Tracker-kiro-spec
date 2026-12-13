@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ErrorCode, errorMessage } from '@expense-tracker/shared';
 import { App } from '../src/App.js';
-import { SEED, mockApi, renderWithClient } from './helpers.js';
+import { SEED, mockApi, renderWithClient, openExpensesList } from './helpers.js';
 
 function setup({ dataLoadError = false, budgetsEnabled = true } = {}) {
   mockApi({
@@ -35,7 +35,7 @@ describe('App', () => {
 
   it('sin error de carga no muestra avisos', async () => {
     setup();
-    await screen.findByText('Aún no hay gastos registrados.');
+    await openExpensesList();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -48,7 +48,7 @@ describe('App', () => {
 
   it('con budgetsEnabled = false oculta la vista de presupuestos', async () => {
     setup({ budgetsEnabled: false });
-    await screen.findByText('Aún no hay gastos registrados.');
+    await openExpensesList();
     await waitFor(() => expect(tabNames()).toEqual(['Gastos', 'Resumen', 'Categorías']));
   });
 
@@ -83,6 +83,6 @@ describe('App', () => {
     const group = screen.getByRole('group', { name: 'Sección principal' });
     expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Gastos', 'Ingresos']);
     expect(await screen.findByRole('heading', { name: 'Gastado este mes' })).toBeTruthy();
-    expect(screen.getByText('Aún no hay gastos registrados.')).toBeTruthy();
+    expect(await openExpensesList()).toBeTruthy();
   });
 });

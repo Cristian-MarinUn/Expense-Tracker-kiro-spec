@@ -1,6 +1,7 @@
 // Listado de gastos con filtros, búsqueda y acciones de alta/edición/borrado (Req 5.1–5.7).
 
 import { useId, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   formatCents,
   validateExpenseFilter,
@@ -19,7 +20,6 @@ import {
   ERROR_BOX_CLASS,
   Input,
   LABEL_CLASS,
-  PAGE_TITLE_CLASS,
   Select,
 } from './ui/index.js';
 
@@ -28,7 +28,7 @@ export const SEARCH_DEBOUNCE_MS = 275;
 
 export const NO_MATCHES_MESSAGE = 'No hay gastos que coincidan con los criterios aplicados.';
 
-type Editing = { kind: 'new' } | { kind: 'edit'; expense: Expense } | null;
+type Editing = { kind: 'edit'; expense: Expense } | null;
 
 export function ExpenseListView() {
   const ids = { cat: useId(), from: useId(), to: useId(), search: useId() };
@@ -84,16 +84,11 @@ export function ExpenseListView() {
 
   return (
     <section aria-labelledby={ids.cat + '-title'}>
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 id={ids.cat + '-title'} className={`${PAGE_TITLE_CLASS} mb-0`}>Gastos</h2>
-        <Button variant="primary" onClick={() => setEditing({ kind: 'new' })}>
-          Nuevo gasto
-        </Button>
-      </div>
+      <h2 id={ids.cat + '-title'} className="sr-only">Gastos</h2>
 
       {editing && (
         <ExpenseForm
-          {...(editing.kind === 'edit' ? { expense: editing.expense } : {})}
+          expense={editing.expense}
           onSaved={() => setEditing(null)}
           onCancel={() => setEditing(null)}
         />
@@ -220,14 +215,17 @@ export function ExpenseListView() {
         )}
       </div>
 
-      {deleting && (
-        <DeleteConfirmDialog
-          expense={deleting}
-          categoryName={nameOf(deleting.categoryId)}
-          onClose={() => setDeleting(null)}
-          onDeleted={() => setDeleting(null)}
-        />
-      )}
+      {deleting &&
+        // En un portal para que su capa fija no dependa de las transformaciones del diálogo que lo contiene.
+        createPortal(
+          <DeleteConfirmDialog
+            expense={deleting}
+            categoryName={nameOf(deleting.categoryId)}
+            onClose={() => setDeleting(null)}
+            onDeleted={() => setDeleting(null)}
+          />,
+          document.body,
+        )}
     </section>
   );
 }

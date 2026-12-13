@@ -1,7 +1,7 @@
 // Utilidades para las pruebas de componentes: servidor API falso sobre `fetch` y render con
 // QueryClient propio por prueba.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, type RenderResult } from '@testing-library/react';
+import { act, fireEvent, render, screen, type RenderResult } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { vi } from 'vitest';
 
@@ -89,4 +89,10 @@ export function expenseDto(over: Partial<Record<string, string>> = {}) {
 /** Deja que se ejecuten las tareas pendientes (p. ej. un fetch iniciado por una mutación). */
 export async function flush(ms = 30): Promise<void> {
   await act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+}
+
+/** Abre «Ver gastos» (el listado ya no está en la pantalla principal) y espera su mensaje vacío. */
+export async function openExpensesList(): Promise<HTMLElement> {
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver gastos' }));
+  return screen.findByText('Aún no hay gastos registrados.');
 }

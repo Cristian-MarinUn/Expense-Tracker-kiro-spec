@@ -5,7 +5,7 @@
 #   2. Los puertos 80 y 443 deben estar accesibles desde internet (Caddy obtiene y renueva el
 #      certificado de Let's Encrypt él mismo).
 #   3. Arranca la aplicación solo en local, con la cookie segura y confiando en el proxy:
-#        COOKIE_SECURE=true TRUST_PROXY=true HOST=127.0.0.1 PORT=3000 npm run start:prod
+#        NODE_ENV=production COOKIE_SECURE=true TRUST_PROXY=true HOST=127.0.0.1 PORT=3000 npm run start:prod
 #   4. Ejecuta Caddy con este archivo:  caddy run --config deploy/Caddyfile
 #
 # Para probar en tu máquina sin dominio, usa `localhost` en lugar del dominio: Caddy genera un

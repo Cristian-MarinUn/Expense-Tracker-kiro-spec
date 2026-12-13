@@ -13,6 +13,8 @@
 // - BACKUP_DIR: directorio de las copias diarias de la BD. Por defecto `data/backups`.
 // - BACKUP_KEEP: cuántas copias se conservan (entero >= 1). Por defecto 14.
 // - TRUST_PROXY: confía en X-Forwarded-For de un proxy inverso (para el límite de peticiones por IP).
+// - NODE_ENV=production: endurece la validación (ver `validateDeployment`): falla si el servidor
+//   escucha fuera de loopback con COOKIE_SECURE=false y avisa si parece haber un proxy sin TRUST_PROXY.
 
 import { fileURLToPath } from 'node:url';
 
@@ -47,7 +49,7 @@ const FALSE_VALUES = new Set(['false', '0', 'no', 'off']);
  * funcionar con una configuración inesperada.
  */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
-  return {
+  const config: ServerConfig = {
     budgetsEnabled: parseBoolean(env.BUDGETS_ENABLED, 'BUDGETS_ENABLED', true),
     dbPath: nonEmpty(env.DB_PATH) ?? DEFAULT_DB_PATH,
     timeZone: parseTimeZone(env.TZ),
@@ -59,6 +61,49 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     backupKeep: parseBackupKeep(env.BACKUP_KEEP),
     clientDir: nonEmpty(env.CLIENT_DIR) ?? DEFAULT_CLIENT_DIR,
   };
+  validateDeployment(config, env.NODE_ENV);
+  return config;
+}
+
+/** true para `localhost`, `::1` y cualquier `127.x.x.x`. */
+export function isLoopbackHost(host: string): boolean {
+  const h = host.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  return h === 'localhost' || h === '::1' || /^127(\.\d{1,3}){3}$/.test(h);
+}
+
+/**
+ * Combinaciones peligrosas de HOST / COOKIE_SECURE / TRUST_PROXY. Si el servidor escucha fuera de
+ * loopback y la cookie de sesión no es `Secure`, viajaría también por HTTP. Con NODE_ENV=production
+ * es un error de arranque; en los demás casos (desarrollo) solo se avisa en `configWarnings`.
+ */
+export function validateDeployment(config: ServerConfig, nodeEnv: string | undefined): void {
+  if (nodeEnv === 'production' && !isLoopbackHost(config.host) && !config.cookieSecure) {
+    throw new Error(
+      `Configuración insegura en producción: HOST="${config.host}" no es local y COOKIE_SECURE es false, ` +
+        'así que la cookie de sesión viajaría sin cifrar. Pon COOKIE_SECURE=true (detrás de HTTPS) o ' +
+        'HOST=127.0.0.1 con un proxy inverso delante.',
+    );
+  }
+}
+
+/** Avisos (no fatales) sobre la configuración, para imprimir al arrancar. */
+export function configWarnings(config: ServerConfig, nodeEnv: string | undefined): string[] {
+  const warnings: string[] = [];
+  const production = nodeEnv === 'production';
+  if (!production && !isLoopbackHost(config.host) && !config.cookieSecure) {
+    warnings.push(
+      `HOST="${config.host}" no es local y COOKIE_SECURE es false: la cookie de sesión viajaría sin cifrar. ` +
+        'Con NODE_ENV=production esto impediría arrancar.',
+    );
+  }
+  if (production && isLoopbackHost(config.host) && !config.trustProxy) {
+    warnings.push(
+      'NODE_ENV=production con HOST local y TRUST_PROXY=false: si hay un proxy inverso delante (Caddy), ' +
+        'todas las peticiones parecerán venir de 127.0.0.1 y el límite de intentos por IP será global. ' +
+        'Activa TRUST_PROXY=true solo si el proxy es el único acceso.',
+    );
+  }
+  return warnings;
 }
 
 function nonEmpty(value: string | undefined): string | undefined {

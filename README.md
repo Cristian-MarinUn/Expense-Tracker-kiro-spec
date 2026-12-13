@@ -121,10 +121,11 @@ La aplicación escucha por defecto en `127.0.0.1` y sirve también el cliente co
    | `COOKIE_SECURE` | `true` | La cookie de sesión solo viaja por HTTPS. |
    | `TRUST_PROXY` | `true` | Express usa `X-Forwarded-For`/`-Proto` del proxy (límite de intentos por IP real). |
    | `HOST` / `PORT` | `127.0.0.1` / `3000` | Solo accesible a través del proxy. |
+   | `NODE_ENV` | `production` | Endurece la validación: si `HOST` no es local y `COOKIE_SECURE` es `false`, el servidor no arranca; con `HOST` local y `TRUST_PROXY=false` avisa (probable proxy delante). |
    | `DB_PATH`, `BACKUP_DIR`, `BACKUP_KEEP` | opcional | Ruta de la base y de las copias diarias. |
 
    ```bash
-   COOKIE_SECURE=true TRUST_PROXY=true npm run start:prod
+   NODE_ENV=production COOKIE_SECURE=true TRUST_PROXY=true npm run start:prod
    ```
 
 3. Ejecuta `caddy run --config deploy/Caddyfile` (con tu dominio en el archivo).

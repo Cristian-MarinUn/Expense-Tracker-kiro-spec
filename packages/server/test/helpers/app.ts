@@ -33,6 +33,7 @@ export interface TestAppOptions {
   authRateLimit?: { max: number; windowMs: number; now?: () => number };
   now?: () => Date;
   clientDir?: string;
+  trustProxy?: boolean;
 }
 
 /**
@@ -63,7 +64,7 @@ export async function createTestApp(options: TestAppOptions = {}) {
 
   const rawApp = createApp(
     { auth, forUser, clock, ...(dataLoadError ? { dataLoadError } : {}) },
-    { budgetsEnabled: options.budgetsEnabled ?? true },
+    { budgetsEnabled: options.budgetsEnabled ?? true, trustProxy: options.trustProxy ?? false },
     {
       logError: options.logError ?? (() => {}),
       ...(options.clientDir ? { clientDir: options.clientDir } : {}),

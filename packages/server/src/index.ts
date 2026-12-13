@@ -9,6 +9,7 @@ export * from './domain/budget-service.js';
 export * from './persistence/schema.js';
 export * from './persistence/connection.js';
 export * from './persistence/bootstrap.js';
+export * from './persistence/backup.js';
 export * from './persistence/sqlite/index.js';
 export * from './persistence/memory/index.js';
 export * from './config.js';

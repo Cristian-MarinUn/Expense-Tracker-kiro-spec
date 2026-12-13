@@ -8,6 +8,8 @@
 // - PORT: puerto HTTP. Por defecto 3000.
 // - HOST: interfaz en la que escucha. Por defecto 127.0.0.1 (solo local); usa 0.0.0.0 para exponerlo.
 // - COOKIE_SECURE: marca la cookie de sesión como Secure (actívalo detrás de HTTPS). Por defecto false.
+// - BACKUP_DIR: directorio de las copias diarias de la BD. Por defecto `data/backups`.
+// - BACKUP_KEEP: cuántas copias se conservan (entero >= 1). Por defecto 14.
 // - TRUST_PROXY: confía en X-Forwarded-For de un proxy inverso (para el límite de peticiones por IP).
 
 export interface ServerConfig {
@@ -19,11 +21,15 @@ export interface ServerConfig {
   host: string;
   cookieSecure: boolean;
   trustProxy: boolean;
+  backupDir: string;
+  backupKeep: number;
 }
 
 export const DEFAULT_DB_PATH = 'data/expenses.db';
 export const DEFAULT_PORT = 3000;
 export const DEFAULT_HOST = '127.0.0.1';
+export const DEFAULT_BACKUP_DIR = 'data/backups';
+export const DEFAULT_BACKUP_KEEP = 14;
 
 const TRUE_VALUES = new Set(['true', '1', 'yes', 'on']);
 const FALSE_VALUES = new Set(['false', '0', 'no', 'off']);
@@ -42,6 +48,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     host: nonEmpty(env.HOST) ?? DEFAULT_HOST,
     cookieSecure: parseBoolean(env.COOKIE_SECURE, 'COOKIE_SECURE', false),
     trustProxy: parseBoolean(env.TRUST_PROXY, 'TRUST_PROXY', false),
+    backupDir: nonEmpty(env.BACKUP_DIR) ?? DEFAULT_BACKUP_DIR,
+    backupKeep: parseBackupKeep(env.BACKUP_KEEP),
   };
 }
 
@@ -78,4 +86,14 @@ function parsePort(raw: string | undefined): number {
     throw new Error(`PORT no válido: "${value}". Debe ser un entero entre 0 y 65535.`);
   }
   return port;
+}
+
+function parseBackupKeep(raw: string | undefined): number {
+  const value = nonEmpty(raw);
+  if (value === undefined) return DEFAULT_BACKUP_KEEP;
+  const keep = /^\d+$/.test(value) ? Number(value) : NaN;
+  if (!Number.isSafeInteger(keep) || keep < 1) {
+    throw new Error(`BACKUP_KEEP no válido: "${value}". Debe ser un entero mayor o igual que 1.`);
+  }
+  return keep;
 }

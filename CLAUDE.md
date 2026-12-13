@@ -39,4 +39,5 @@ Plan: 1) vitest 5, CI y pruebas de shared y del dominio puro; 2) pruebas de serv
 - Migración v1→v2: copia previa `<db>.pre-migracion-v1` y **los datos antiguos se descartan** (decisión del usuario): las tablas quedan vacías y cada persona nueva empieza con su categoría General. Para recuperar datos antiguos hay que abrir esa copia a mano.
 - Variables: `HOST` (por defecto 127.0.0.1), `COOKIE_SECURE`, `TRUST_PROXY` (además de `PORT`, `DB_PATH`, `TZ`, `BUDGETS_ENABLED`).
 - Pruebas HTTP: `createTestApp()` es asíncrono; `t.app` inyecta la cookie del usuario de prueba y `t.rawApp` no.
-- Pendiente: copia de seguridad diaria, servir el cliente desde Express, HTTPS (proxy inverso), recuperación de contraseña.
+- Copias de seguridad (`server/src/persistence/backup.ts`): `db.backup()` al arrancar y cada 24 h en `BACKUP_DIR` (por defecto `data/backups`, ya ignorado por git vía `data/`) como `expenses-YYYY-MM-DD.db`; `BACKUP_KEEP` (por defecto 14, entero ≥ 1) y solo se borran archivos con ese patrón. Un fallo se registra y no tira el servidor; no se copian las BD en memoria. Son copias en el mismo disco: para protegerse de un fallo del disco hay que llevarlas fuera.
+- Pendiente: servir el cliente desde Express, HTTPS (proxy inverso), recuperación de contraseña.

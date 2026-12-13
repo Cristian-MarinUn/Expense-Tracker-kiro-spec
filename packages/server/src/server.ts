@@ -12,6 +12,7 @@ import { ExpenseService } from './domain/expense-service.js';
 import { SummaryService } from './domain/summary-service.js';
 import { createApp } from './http/app.js';
 import { bootstrapDatabase } from './persistence/bootstrap.js';
+import { startBackupScheduler } from './persistence/backup.js';
 import { SqliteBudgetRepository } from './persistence/sqlite/SqliteBudgetRepository.js';
 import { SqliteCategoryRepository } from './persistence/sqlite/SqliteCategoryRepository.js';
 import { SqliteExpenseRepository } from './persistence/sqlite/SqliteExpenseRepository.js';
@@ -70,6 +71,12 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
     },
   );
 
+  // Copia al arrancar y cada 24 h; las BD en memoria no se copian.
+  const backups =
+    config.dbPath === ':memory:'
+      ? undefined
+      : startBackupScheduler({ db, dir: config.backupDir, keep: config.backupKeep });
+
   let server: Server;
   try {
     server = await new Promise<Server>((resolve, reject) => {
@@ -77,6 +84,7 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
       s.once('error', reject);
     });
   } catch (err) {
+    await backups?.stop();
     db.close();
     throw err;
   }
@@ -88,14 +96,17 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
   const close = (): Promise<void> => {
     closing ??= new Promise<void>((resolve, reject) => {
       server.close((err) => {
-        try {
-          db.close();
-        } catch (dbErr) {
-          reject(dbErr instanceof Error ? dbErr : new Error(String(dbErr)));
-          return;
-        }
-        if (err) reject(err);
-        else resolve();
+        // La BD no se cierra hasta que termine una copia en curso.
+        void (backups?.stop() ?? Promise.resolve()).then(() => {
+          try {
+            db.close();
+          } catch (dbErr) {
+            reject(dbErr instanceof Error ? dbErr : new Error(String(dbErr)));
+            return;
+          }
+          if (err) reject(err);
+          else resolve();
+        });
       });
       server.closeAllConnections();
     });

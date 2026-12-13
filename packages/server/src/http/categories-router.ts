@@ -14,7 +14,7 @@
 import type { Category } from '@expense-tracker/shared';
 import { Router } from 'express';
 
-import type { AppDeps, RouterRegistration } from './app.js';
+import { userServices, type RouterRegistration } from './app.js';
 import { parseCategoryBody } from './dto.js';
 import { sendDomainErrors } from './error-mapper.js';
 
@@ -29,12 +29,11 @@ export function categoryToDto(c: Category): CategoryDto {
   return { id: c.id, name: c.name, isSeed: c.isSeed };
 }
 
-export function createCategoriesRouter(deps: Pick<AppDeps, 'categories'>): Router {
+export function createCategoriesRouter(): Router {
   const router = Router();
-  const service = deps.categories;
 
   router.get('/', (_req, res) => {
-    const result = service.list();
+    const result = userServices(res).categories.list();
     if (!result.ok) {
       sendDomainErrors(res, result.errors);
       return;
@@ -48,7 +47,7 @@ export function createCategoriesRouter(deps: Pick<AppDeps, 'categories'>): Route
       sendDomainErrors(res, body.errors);
       return;
     }
-    const result = service.create(body.value.name);
+    const result = userServices(res).categories.create(body.value.name);
     if (!result.ok) {
       sendDomainErrors(res, result.errors);
       return;
@@ -62,7 +61,7 @@ export function createCategoriesRouter(deps: Pick<AppDeps, 'categories'>): Route
       sendDomainErrors(res, body.errors);
       return;
     }
-    const result = service.rename(req.params.id, body.value.name);
+    const result = userServices(res).categories.rename(req.params.id, body.value.name);
     if (!result.ok) {
       sendDomainErrors(res, result.errors);
       return;
@@ -71,7 +70,7 @@ export function createCategoriesRouter(deps: Pick<AppDeps, 'categories'>): Route
   });
 
   router.delete('/:id', (req, res) => {
-    const result = service.delete(req.params.id);
+    const result = userServices(res).categories.delete(req.params.id);
     if (!result.ok) {
       sendDomainErrors(res, result.errors);
       return;
@@ -85,5 +84,5 @@ export function createCategoriesRouter(deps: Pick<AppDeps, 'categories'>): Route
 /** Registro para montar el router bajo `/api/categories`. */
 export const categoriesRouter: RouterRegistration = {
   path: '/api/categories',
-  create: (deps) => createCategoriesRouter(deps),
+  create: () => createCategoriesRouter(),
 };

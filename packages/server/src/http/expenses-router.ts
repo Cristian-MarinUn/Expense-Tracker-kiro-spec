@@ -13,15 +13,14 @@
 
 import { Router } from 'express';
 
-import type { RouterRegistration } from './app.js';
+import { userServices, type RouterRegistration } from './app.js';
 import { expenseToDto, parseExpenseBody, parseExpenseFilterQuery } from './dto.js';
 import { sendDomainErrors } from './error-mapper.js';
 
 export const expensesRouter: RouterRegistration = {
   path: '/api/expenses',
-  create: (deps) => {
+  create: () => {
     const router = Router();
-    const service = deps.expenses;
 
     router.get('/', (req, res) => {
       const filter = parseExpenseFilterQuery(req.query);
@@ -29,7 +28,7 @@ export const expensesRouter: RouterRegistration = {
         sendDomainErrors(res, filter.errors);
         return;
       }
-      const result = service.list(filter.value);
+      const result = userServices(res).expenses.list(filter.value);
       if (!result.ok) {
         sendDomainErrors(res, result.errors);
         return;
@@ -39,7 +38,7 @@ export const expensesRouter: RouterRegistration = {
     });
 
     router.get('/:id', (req, res) => {
-      const result = service.get(req.params.id);
+      const result = userServices(res).expenses.get(req.params.id);
       if (!result.ok) {
         sendDomainErrors(res, result.errors);
         return;
@@ -53,7 +52,7 @@ export const expensesRouter: RouterRegistration = {
         sendDomainErrors(res, input.errors);
         return;
       }
-      const result = service.create(input.value);
+      const result = userServices(res).expenses.create(input.value);
       if (!result.ok) {
         sendDomainErrors(res, result.errors);
         return;
@@ -66,11 +65,11 @@ export const expensesRouter: RouterRegistration = {
       const input = parseExpenseBody(req.body);
       if (!input.ok) {
         // Un gasto inexistente tiene prioridad (404) sobre los errores de tipos (400) (Req 2.3).
-        const existing = service.get(id);
+        const existing = userServices(res).expenses.get(id);
         sendDomainErrors(res, existing.ok ? input.errors : existing.errors);
         return;
       }
-      const result = service.update(id, input.value);
+      const result = userServices(res).expenses.update(id, input.value);
       if (!result.ok) {
         sendDomainErrors(res, result.errors);
         return;
@@ -79,7 +78,7 @@ export const expensesRouter: RouterRegistration = {
     });
 
     router.delete('/:id', (req, res) => {
-      const result = service.delete(req.params.id);
+      const result = userServices(res).expenses.delete(req.params.id);
       if (!result.ok) {
         sendDomainErrors(res, result.errors);
         return;

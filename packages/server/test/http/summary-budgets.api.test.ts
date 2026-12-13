@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ErrorCode } from '@expense-tracker/shared';
 import { createTestApp } from '../helpers/app.js';
 
-let t: ReturnType<typeof createTestApp>;
-beforeEach(() => {
-  t = createTestApp();
+let t: Awaited<ReturnType<typeof createTestApp>>;
+beforeEach(async () => {
+  t = await createTestApp();
 });
 afterEach(() => t.close());
 
@@ -100,7 +100,7 @@ describe('/api/budgets', () => {
   });
 
   it('budgetsEnabled = false → 404 BUDGETS_DISABLED en todas las rutas', async () => {
-    const off = createTestApp({ budgetsEnabled: false });
+    const off = await createTestApp({ budgetsEnabled: false });
     try {
       expect((await request(off.app).get('/api/config')).body).toEqual({ budgetsEnabled: false });
       for (const res of [

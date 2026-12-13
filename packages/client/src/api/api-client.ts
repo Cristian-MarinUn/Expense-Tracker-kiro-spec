@@ -60,6 +60,12 @@ export interface ConfigResponse {
   budgetsEnabled: boolean;
 }
 
+/** Usuario con sesión iniciada (GET /api/me). */
+export interface AuthUser {
+  id: string;
+  email: string;
+}
+
 /** Solicitud de periodo para resúmenes y alertas. */
 export type PeriodQuery =
   | { periodType: 'day' | 'week' | 'month'; referenceDate?: string }
@@ -171,8 +177,26 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     throw parseErrorBody(undefined, response.status);
   }
 
-  if (!response.ok) throw parseErrorBody(body, response.status);
+  if (!response.ok) {
+    // Una sesión caducada o cerrada en otra pestaña: avisa para volver a la pantalla de acceso.
+    // Las rutas de /api/auth devuelven 401 por credenciales incorrectas y /api/me por no haber
+    // sesión: ninguno es una sesión perdida.
+    if (response.status === 401 && !path.startsWith('/api/auth/') && path !== '/api/me') {
+      for (const listener of unauthorizedListeners) listener();
+    }
+    throw parseErrorBody(body, response.status);
+  }
   return body as T;
+}
+
+const unauthorizedListeners = new Set<() => void>();
+
+/** Registra un aviso para respuestas 401 de la API. Devuelve la función que lo retira. */
+export function onUnauthorized(listener: () => void): () => void {
+  unauthorizedListeners.add(listener);
+  return () => {
+    unauthorizedListeners.delete(listener);
+  };
 }
 
 function periodParams(period: PeriodQuery): Record<string, QueryValue> {
@@ -263,6 +287,20 @@ export const apiClient = {
       `/api/budgets/alerts${buildQuery(periodParams(period))}`,
     );
     return dtos.map(budgetAlertFromDto);
+  },
+
+  // Cuentas y sesión
+  getMe(): Promise<AuthUser> {
+    return request<AuthUser>('/api/me');
+  },
+  login(email: string, password: string): Promise<AuthUser> {
+    return request<AuthUser>('/api/auth/login', { method: 'POST', body: { email, password } });
+  },
+  register(email: string, password: string): Promise<AuthUser> {
+    return request<AuthUser>('/api/auth/register', { method: 'POST', body: { email, password } });
+  },
+  async logout(): Promise<void> {
+    await request<void>('/api/auth/logout', { method: 'POST' });
   },
 
   // Estado y configuración (Req 8)

@@ -5,6 +5,7 @@ import type { Server } from 'node:http';
 import type { Clock } from '@expense-tracker/shared';
 
 import { loadConfig, type ServerConfig } from './config.js';
+import { AuthService } from './auth/auth-service.js';
 import { BudgetService } from './domain/budget-service.js';
 import { CategoryService } from './domain/category-service.js';
 import { ExpenseService } from './domain/expense-service.js';
@@ -42,43 +43,37 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
 
   const { db, dataLoadError } = bootstrapDatabase(config.dbPath);
 
-  const expenseRepo = new SqliteExpenseRepository(db);
-  const categoryRepo = new SqliteCategoryRepository(db);
-  const budgetRepo = new SqliteBudgetRepository(db);
   const transactions = new SqliteTransactionRunner(db);
   const clock = createSystemClock(config.timeZone);
 
   const app = createApp(
     {
-      expenses: new ExpenseService({
-        expenses: expenseRepo,
-        categories: categoryRepo,
-        transactions,
-        clock,
-      }),
-      categories: new CategoryService({
-        categories: categoryRepo,
-        expenses: expenseRepo,
-        budgets: budgetRepo,
-        transactions,
-      }),
-      summary: new SummaryService({ expenses: expenseRepo, categories: categoryRepo, clock }),
-      budgets: new BudgetService({
-        budgets: budgetRepo,
-        categories: categoryRepo,
-        expenses: expenseRepo,
-        transactions,
-      }),
+      auth: new AuthService({ db, transactions }),
+      forUser: (userId) => {
+        const expenses = new SqliteExpenseRepository(db, userId);
+        const categories = new SqliteCategoryRepository(db, userId);
+        const budgets = new SqliteBudgetRepository(db, userId);
+        return {
+          expenses: new ExpenseService({ expenses, categories, transactions, clock }),
+          categories: new CategoryService({ categories, expenses, budgets, transactions }),
+          summary: new SummaryService({ expenses, categories, clock }),
+          budgets: new BudgetService({ budgets, categories, expenses, transactions }),
+        };
+      },
       clock,
       ...(dataLoadError ? { dataLoadError } : {}),
     },
-    { budgetsEnabled: config.budgetsEnabled },
+    {
+      budgetsEnabled: config.budgetsEnabled,
+      cookieSecure: config.cookieSecure,
+      trustProxy: config.trustProxy,
+    },
   );
 
   let server: Server;
   try {
     server = await new Promise<Server>((resolve, reject) => {
-      const s = app.listen(config.port, () => resolve(s));
+      const s = app.listen(config.port, config.host, () => resolve(s));
       s.once('error', reject);
     });
   } catch (err) {

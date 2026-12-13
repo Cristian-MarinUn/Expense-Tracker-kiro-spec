@@ -17,7 +17,7 @@ describe('flujo completo', () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'expense-tracker-'));
     const dbPath = path.join(dir, 'expenses.db');
 
-    const first = createTestApp({ dbPath });
+    const first = await createTestApp({ dbPath });
     const api = request(first.app);
     const food = (await api.post('/api/categories').send({ name: 'Comida' }).expect(201)).body.id;
     const add = (amount: string, categoryId: string, date: string, description: string) =>
@@ -52,7 +52,7 @@ describe('flujo completo', () => {
     const before = (await api.get('/api/expenses')).body;
     first.close();
 
-    const second = createTestApp({ dbPath });
+    const second = await createTestApp({ dbPath });
     try {
       const again = request(second.app);
       expect(second.dataLoadError).toBeUndefined();

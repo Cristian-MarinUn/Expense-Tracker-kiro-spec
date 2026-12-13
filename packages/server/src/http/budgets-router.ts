@@ -21,7 +21,7 @@ import {
 } from '@expense-tracker/shared';
 import { Router } from 'express';
 
-import type { RouterRegistration } from './app.js';
+import { userServices, type RouterRegistration } from './app.js';
 import { budgetAlertToDto, budgetToDto, parseBudgetBody, parsePeriodQuery } from './dto.js';
 import { sendDomainErrors } from './error-mapper.js';
 
@@ -29,7 +29,6 @@ export const budgetsRouter: RouterRegistration = {
   path: '/api/budgets',
   create: (deps, config) => {
     const router = Router();
-    const service = deps.budgets;
 
     // Debe ir antes que cualquier ruta: corta todas las peticiones a /api/budgets*.
     router.use((_req, res, next) => {
@@ -41,7 +40,7 @@ export const budgetsRouter: RouterRegistration = {
     });
 
     router.get('/', (_req, res) => {
-      const result = service.list();
+      const result = userServices(res).budgets.list();
       if (!result.ok) {
         sendDomainErrors(res, result.errors);
         return;
@@ -73,7 +72,7 @@ export const budgetsRouter: RouterRegistration = {
         sendDomainErrors(res, period.errors);
         return;
       }
-      const alerts = service.evaluateAlerts(period.value);
+      const alerts = userServices(res).budgets.evaluateAlerts(period.value);
       if (!alerts.ok) {
         sendDomainErrors(res, alerts.errors);
         return;
@@ -82,7 +81,7 @@ export const budgetsRouter: RouterRegistration = {
     });
 
     router.get('/:id', (req, res) => {
-      const result = service.get(req.params.id);
+      const result = userServices(res).budgets.get(req.params.id);
       if (!result.ok) {
         sendDomainErrors(res, result.errors);
         return;
@@ -96,7 +95,7 @@ export const budgetsRouter: RouterRegistration = {
         sendDomainErrors(res, input.errors);
         return;
       }
-      const result = service.create(input.value);
+      const result = userServices(res).budgets.create(input.value);
       if (!result.ok) {
         sendDomainErrors(res, result.errors);
         return;
@@ -109,11 +108,11 @@ export const budgetsRouter: RouterRegistration = {
       const input = parseBudgetBody(req.body);
       if (!input.ok) {
         // Un presupuesto inexistente tiene prioridad (404) sobre los errores de tipos (400).
-        const existing = service.get(id);
+        const existing = userServices(res).budgets.get(id);
         sendDomainErrors(res, existing.ok ? input.errors : existing.errors);
         return;
       }
-      const result = service.update(id, input.value);
+      const result = userServices(res).budgets.update(id, input.value);
       if (!result.ok) {
         sendDomainErrors(res, result.errors);
         return;
@@ -122,7 +121,7 @@ export const budgetsRouter: RouterRegistration = {
     });
 
     router.delete('/:id', (req, res) => {
-      const result = service.delete(req.params.id);
+      const result = userServices(res).budgets.delete(req.params.id);
       if (!result.ok) {
         sendDomainErrors(res, result.errors);
         return;

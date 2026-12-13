@@ -10,13 +10,13 @@
 
 import { Router } from 'express';
 
-import type { RouterRegistration } from './app.js';
+import { userServices, type RouterRegistration } from './app.js';
 import { categorySummaryToDto, parsePeriodQuery, totalToDto } from './dto.js';
 import { sendDomainErrors } from './error-mapper.js';
 
 export const summaryRouter: RouterRegistration = {
   path: '/api/summary',
-  create: (deps) => {
+  create: () => {
     const router = Router();
 
     router.get('/total', (req, res) => {
@@ -25,7 +25,7 @@ export const summaryRouter: RouterRegistration = {
         sendDomainErrors(res, request.errors);
         return;
       }
-      const result = deps.summary.totalForPeriod(request.value);
+      const result = userServices(res).summary.totalForPeriod(request.value);
       if (!result.ok) {
         sendDomainErrors(res, result.errors);
         return;
@@ -39,7 +39,7 @@ export const summaryRouter: RouterRegistration = {
         sendDomainErrors(res, request.errors);
         return;
       }
-      const result = deps.summary.summaryByCategory(request.value);
+      const result = userServices(res).summary.summaryByCategory(request.value);
       if (!result.ok) {
         sendDomainErrors(res, result.errors);
         return;

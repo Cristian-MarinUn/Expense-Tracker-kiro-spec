@@ -28,16 +28,19 @@ function toParams(c: Category) {
 }
 
 export class SqliteCategoryRepository implements CategoryRepository {
-  constructor(private readonly db: SqliteDatabase) {}
+  constructor(
+    private readonly db: SqliteDatabase,
+    private readonly userId: string,
+  ) {}
 
   insert(c: Category): void {
     wrapSqlite('insert category', () => {
       this.db
         .prepare(
-          `INSERT INTO categories (id, name, name_lower, is_seed)
-           VALUES (@id, @name, @name_lower, @is_seed)`,
+          `INSERT INTO categories (id, user_id, name, name_lower, is_seed)
+           VALUES (@id, @user_id, @name, @name_lower, @is_seed)`,
         )
-        .run(toParams(c));
+        .run({ ...toParams(c), user_id: this.userId });
     });
   }
 
@@ -47,16 +50,16 @@ export class SqliteCategoryRepository implements CategoryRepository {
         .prepare(
           `UPDATE categories
               SET id = @id, name = @name, name_lower = @name_lower, is_seed = @is_seed
-            WHERE id = @target_id`,
+            WHERE id = @target_id AND user_id = @user_id`,
         )
-        .run({ ...toParams(c), target_id: id });
+        .run({ ...toParams(c), target_id: id, user_id: this.userId });
       return info.changes > 0;
     });
   }
 
   deleteById(id: string): boolean {
     return wrapSqlite('delete category', () => {
-      const info = this.db.prepare('DELETE FROM categories WHERE id = ?').run(id);
+      const info = this.db.prepare('DELETE FROM categories WHERE id = ? AND user_id = ?').run(id, this.userId);
       return info.changes > 0;
     });
   }
@@ -64,8 +67,8 @@ export class SqliteCategoryRepository implements CategoryRepository {
   findById(id: string): Category | null {
     return wrapSqlite('find category', () => {
       const row = this.db
-        .prepare(`SELECT ${COLUMNS} FROM categories WHERE id = ?`)
-        .get(id) as CategoryRow | undefined;
+        .prepare(`SELECT ${COLUMNS} FROM categories WHERE id = ? AND user_id = ?`)
+        .get(id, this.userId) as CategoryRow | undefined;
       return row ? toCategory(row) : null;
     });
   }
@@ -73,8 +76,8 @@ export class SqliteCategoryRepository implements CategoryRepository {
   findByNameInsensitive(name: string): Category | null {
     return wrapSqlite('find category by name', () => {
       const row = this.db
-        .prepare(`SELECT ${COLUMNS} FROM categories WHERE name_lower = ?`)
-        .get(name.toLowerCase()) as CategoryRow | undefined;
+        .prepare(`SELECT ${COLUMNS} FROM categories WHERE name_lower = ? AND user_id = ?`)
+        .get(name.toLowerCase(), this.userId) as CategoryRow | undefined;
       return row ? toCategory(row) : null;
     });
   }
@@ -82,8 +85,8 @@ export class SqliteCategoryRepository implements CategoryRepository {
   list(): Category[] {
     return wrapSqlite('list categories', () => {
       const rows = this.db
-        .prepare(`SELECT ${COLUMNS} FROM categories ORDER BY name_lower ASC, id ASC`)
-        .all() as CategoryRow[];
+        .prepare(`SELECT ${COLUMNS} FROM categories WHERE user_id = ? ORDER BY name_lower ASC, id ASC`)
+        .all(this.userId) as CategoryRow[];
       return rows.map(toCategory);
     });
   }

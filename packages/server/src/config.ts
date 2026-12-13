@@ -6,6 +6,9 @@
 // - TZ: zona horaria IANA usada por el Clock del sistema. Node la aplica de forma nativa;
 //   aquí solo se valida y se expone. Si falta, se usa la zona local del sistema.
 // - PORT: puerto HTTP. Por defecto 3000.
+// - HOST: interfaz en la que escucha. Por defecto 127.0.0.1 (solo local); usa 0.0.0.0 para exponerlo.
+// - COOKIE_SECURE: marca la cookie de sesión como Secure (actívalo detrás de HTTPS). Por defecto false.
+// - TRUST_PROXY: confía en X-Forwarded-For de un proxy inverso (para el límite de peticiones por IP).
 
 export interface ServerConfig {
   budgetsEnabled: boolean;
@@ -13,10 +16,14 @@ export interface ServerConfig {
   /** Zona horaria IANA (p. ej. "Europe/Madrid"); `undefined` = zona local del sistema. */
   timeZone: string | undefined;
   port: number;
+  host: string;
+  cookieSecure: boolean;
+  trustProxy: boolean;
 }
 
 export const DEFAULT_DB_PATH = 'data/expenses.db';
 export const DEFAULT_PORT = 3000;
+export const DEFAULT_HOST = '127.0.0.1';
 
 const TRUE_VALUES = new Set(['true', '1', 'yes', 'on']);
 const FALSE_VALUES = new Set(['false', '0', 'no', 'off']);
@@ -32,6 +39,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     dbPath: nonEmpty(env.DB_PATH) ?? DEFAULT_DB_PATH,
     timeZone: parseTimeZone(env.TZ),
     port: parsePort(env.PORT),
+    host: nonEmpty(env.HOST) ?? DEFAULT_HOST,
+    cookieSecure: parseBoolean(env.COOKIE_SECURE, 'COOKIE_SECURE', false),
+    trustProxy: parseBoolean(env.TRUST_PROXY, 'TRUST_PROXY', false),
   };
 }
 

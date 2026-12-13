@@ -1,31 +1,51 @@
 // Aplicación Express base (design.md, "Diseño de la API REST" y "Persistencia y arranque").
 //
 // Orden de registro:
-//   1. `express.json()` con tolerancia a JSON malformado (ver `jsonBody`).
-//   2. Rutas propias: GET /api/status y GET /api/config.
-//   3. Routers de dominio (`RouterRegistration`), montados en el orden recibido.
-//   4. ErrorMapper, siempre el último.
+//   1. `express.json()`; sus errores (JSON malformado, cuerpo grande) llegan al ErrorMapper.
+//   2. Rutas públicas: GET /api/status y /api/auth/* (registro, login y logout).
+//   3. Puerta de sesión: todo lo demás bajo /api exige una cookie de sesión válida (401 si no).
+//      Deja en `res.locals` el usuario y sus servicios, que solo ven datos de ese usuario.
+//   4. GET /api/me, GET /api/config y los routers de dominio (`RouterRegistration`).
+//   5. ErrorMapper, siempre el último.
 
 import type { Clock, DomainError } from '@expense-tracker/shared';
-import express, { type Express, type RequestHandler, type Router } from 'express';
+import { ErrorCode, domainError } from '@expense-tracker/shared';
+import express, { type Express, type RequestHandler, type Response, type Router } from 'express';
 
+import type { AuthService, AuthUser } from '../auth/auth-service.js';
 import type { ServerConfig } from '../config.js';
 import type { BudgetService } from '../domain/budget-service.js';
 import type { CategoryService } from '../domain/category-service.js';
 import type { ExpenseService } from '../domain/expense-service.js';
 import type { SummaryService } from '../domain/summary-service.js';
+import {
+  SESSION_COOKIE,
+  clearSessionCookie,
+  createAuthRouter,
+  readCookie,
+  userToDto,
+} from './auth-router.js';
 import { budgetsRouter } from './budgets-router.js';
 import { categoriesRouter } from './categories-router.js';
-import { createErrorMapper } from './error-mapper.js';
+import { createErrorMapper, sendDomainErrors } from './error-mapper.js';
 import { expensesRouter } from './expenses-router.js';
+import type { RateLimitOptions } from './rate-limit.js';
 import { summaryRouter } from './summary-router.js';
 
-/** Dependencias compartidas por todos los routers. */
-export interface AppDeps {
+/** Servicios de dominio ligados a un usuario: solo leen y escriben sus propios datos. */
+export interface UserServices {
   expenses: ExpenseService;
   categories: CategoryService;
   summary: SummaryService;
   budgets: BudgetService;
+}
+
+/** Dependencias compartidas por todos los routers. */
+export interface AppDeps {
+  /** Cuentas y sesiones. */
+  auth: AuthService;
+  /** Crea los servicios de dominio de un usuario (barato: se llama en cada petición). */
+  forUser: (userId: string) => UserServices;
   /** Fecha actual, p. ej. para el periodo por defecto de las alertas. */
   clock: Clock;
   /** Presente si el arranque no pudo cargar los datos existentes (Req 8.5). */
@@ -33,7 +53,8 @@ export interface AppDeps {
 }
 
 /** Parte de la configuración que afecta a la API. */
-export type AppConfig = Pick<ServerConfig, 'budgetsEnabled'>;
+export type AppConfig = Pick<ServerConfig, 'budgetsEnabled'> &
+  Partial<Pick<ServerConfig, 'cookieSecure' | 'trustProxy'>>;
 
 /**
  * Router de dominio a montar bajo `path` (p. ej. `/api/expenses`). `create` recibe las
@@ -49,6 +70,8 @@ export interface CreateAppOptions {
   routers?: readonly RouterRegistration[];
   /** Registro de errores no previstos. Por defecto `console.error`. */
   logError?: (message: string, error: unknown) => void;
+  /** Límite de intentos en registro y login (por IP). Por defecto 20 cada 15 minutos. */
+  authRateLimit?: RateLimitOptions;
 }
 
 /** Routers de dominio montados por defecto. */
@@ -69,11 +92,21 @@ export interface ConfigResponse {
   budgetsEnabled: boolean;
 }
 
+/** Servicios del usuario autenticado de esta petición (los deja la puerta de sesión). */
+export function userServices(res: Response): UserServices {
+  return res.locals.services as UserServices;
+}
+
+/** Rutas bajo /api que no exigen sesión. */
+const PUBLIC_PATHS = new Set(['/status', '/auth/register', '/auth/login', '/auth/logout']);
+
 export function createApp(deps: AppDeps, config: AppConfig, options: CreateAppOptions = {}): Express {
   const app = express();
   app.disable('x-powered-by');
+  if (config.trustProxy) app.set('trust proxy', 1);
+  const cookieSecure = config.cookieSecure ?? false;
 
-  app.use(jsonBody());
+  app.use(express.json({ limit: '100kb' }));
 
   app.get('/api/status', (_req, res) => {
     const error = deps.dataLoadError;
@@ -81,6 +114,21 @@ export function createApp(deps: AppDeps, config: AppConfig, options: CreateAppOp
       dataLoadError: error ? { code: error.code, message: error.message } : null,
     };
     res.json(body);
+  });
+
+  app.use(
+    '/api/auth',
+    createAuthRouter({
+      auth: deps.auth,
+      cookieSecure,
+      rateLimit: options.authRateLimit ?? { max: 20, windowMs: 15 * 60 * 1000 },
+    }),
+  );
+
+  app.use('/api', sessionGate(deps, cookieSecure));
+
+  app.get('/api/me', (_req, res) => {
+    res.json(userToDto(res.locals.user as AuthUser));
   });
 
   app.get('/api/config', (_req, res) => {
@@ -97,20 +145,22 @@ export function createApp(deps: AppDeps, config: AppConfig, options: CreateAppOp
   return app;
 }
 
-/**
- * `express.json()` que no corta la petición si el cuerpo no se puede leer (JSON malformado,
- * demasiado grande o codificación no soportada). En ese caso el cuerpo queda `undefined` y los
- * parsers de `dto.ts` responden 400 con los errores del catálogo de cada campo obligatorio.
- */
-function jsonBody(): RequestHandler {
-  const parse = express.json();
+/** Exige una sesión válida salvo en `PUBLIC_PATHS`; deja `user` y `services` en `res.locals`. */
+function sessionGate(deps: AppDeps, cookieSecure: boolean): RequestHandler {
   return (req, res, next) => {
-    parse(req, res, (err?: unknown) => {
-      if (err !== undefined && err !== null) {
-        req.body = undefined;
-        res.locals.bodyParseFailed = true;
-      }
+    if (PUBLIC_PATHS.has(req.path)) {
       next();
-    });
+      return;
+    }
+    const token = readCookie(req, SESSION_COOKIE);
+    const user = token ? deps.auth.authenticate(token) : null;
+    if (!user) {
+      if (token) clearSessionCookie(res, cookieSecure);
+      sendDomainErrors(res, [domainError(ErrorCode.UNAUTHENTICATED)]);
+      return;
+    }
+    res.locals.user = user;
+    res.locals.services = deps.forUser(user.id);
+    next();
   };
 }

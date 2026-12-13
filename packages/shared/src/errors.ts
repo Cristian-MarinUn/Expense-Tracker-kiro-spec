@@ -37,6 +37,16 @@ export enum ErrorCode {
   CATEGORY_NAME_NOT_TEXT = 'CATEGORY_NAME_NOT_TEXT',
   SEARCH_TEXT_NOT_TEXT = 'SEARCH_TEXT_NOT_TEXT',
   PERIOD_TYPE_INVALID = 'PERIOD_TYPE_INVALID',
+  // Cuentas, sesiones y límites del borde HTTP.
+  EMAIL_INVALID = 'EMAIL_INVALID',
+  PASSWORD_INVALID = 'PASSWORD_INVALID',
+  CREDENTIALS_NOT_TEXT = 'CREDENTIALS_NOT_TEXT',
+  EMAIL_TAKEN = 'EMAIL_TAKEN',
+  INVALID_CREDENTIALS = 'INVALID_CREDENTIALS',
+  UNAUTHENTICATED = 'UNAUTHENTICATED',
+  TOO_MANY_REQUESTS = 'TOO_MANY_REQUESTS',
+  INVALID_JSON = 'INVALID_JSON',
+  PAYLOAD_TOO_LARGE = 'PAYLOAD_TOO_LARGE',
 }
 
 export interface DomainError {
@@ -53,7 +63,7 @@ export type Result<T> =
   | { ok: true; value: T }
   | { ok: false; errors: DomainError[] };
 
-export type HttpStatus = 200 | 400 | 404 | 409 | 500;
+export type HttpStatus = 200 | 400 | 401 | 404 | 409 | 413 | 429 | 500;
 
 export interface ErrorDefinition {
   message: string;
@@ -154,6 +164,24 @@ export const ERROR_CATALOG: Readonly<Record<ErrorCode, ErrorDefinition>> = Objec
     message: 'El tipo de periodo debe ser day, week, month o custom.',
     httpStatus: 400,
   },
+  [ErrorCode.EMAIL_INVALID]: { message: 'El correo electrónico no es válido.', httpStatus: 400 },
+  [ErrorCode.PASSWORD_INVALID]: {
+    message: 'La contraseña debe tener entre 8 y 128 caracteres.',
+    httpStatus: 400,
+  },
+  [ErrorCode.CREDENTIALS_NOT_TEXT]: {
+    message: 'El correo y la contraseña son obligatorios y deben enviarse como texto.',
+    httpStatus: 400,
+  },
+  [ErrorCode.EMAIL_TAKEN]: { message: 'Ese correo ya está registrado.', httpStatus: 409 },
+  [ErrorCode.INVALID_CREDENTIALS]: { message: 'Correo o contraseña incorrectos.', httpStatus: 401 },
+  [ErrorCode.UNAUTHENTICATED]: { message: 'Debes iniciar sesión.', httpStatus: 401 },
+  [ErrorCode.TOO_MANY_REQUESTS]: {
+    message: 'Demasiados intentos. Inténtalo de nuevo más tarde.',
+    httpStatus: 429,
+  },
+  [ErrorCode.INVALID_JSON]: { message: 'El cuerpo de la petición no es un JSON válido.', httpStatus: 400 },
+  [ErrorCode.PAYLOAD_TOO_LARGE]: { message: 'El cuerpo de la petición es demasiado grande.', httpStatus: 413 },
 });
 
 export function errorMessage(code: ErrorCode): string {
@@ -179,11 +207,11 @@ export function fail<T = never>(...errors: DomainError[]): Result<T> {
   return { ok: false, errors };
 }
 
-/** Orden de prioridad para respuestas con varios errores: 500 > 404 > 409 > 400. */
-const HTTP_PRIORITY: readonly HttpStatus[] = [500, 404, 409, 400];
+/** Orden de prioridad para respuestas con varios errores: 500 > 404 > 429 > 409 > 401 > 413 > 400. */
+const HTTP_PRIORITY: readonly HttpStatus[] = [500, 404, 429, 409, 401, 413, 400];
 
 /**
- * Devuelve el código HTTP de mayor prioridad entre los errores (500 > 404 > 409 > 400).
+ * Devuelve el código HTTP de mayor prioridad entre los errores (500 > 404 > 429 > 409 > 401 > 413 > 400).
  * Si la lista está vacía o solo contiene avisos (200), devuelve 500 como respuesta de
  * error genérica, ya que esta función solo se usa para construir respuestas de fallo.
  */

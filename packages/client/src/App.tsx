@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent } from 'react';
 
-import { useConfig, useStatus } from './api/index.js';
+import { useConfig, useLogout, useMe, useSessionExpiry, useStatus, type AuthUser } from './api/index.js';
+import { AuthScreen } from './components/AuthScreen.js';
 import { BudgetManagerView } from './components/BudgetManagerView.js';
 import { CategoryManagerView } from './components/CategoryManagerView.js';
 import { ExpenseListView } from './components/ExpenseListView.js';
@@ -36,7 +37,27 @@ function PanelContent({ tab }: { tab: TabId }) {
   }
 }
 
+/** Comprueba la sesión: sin ella muestra el acceso; con ella, la aplicación. */
 export function App() {
+  const me = useMe();
+  useSessionExpiry();
+
+  if (me.isPending) {
+    return <p className="mx-auto mt-10 max-w-md text-center text-sm text-slate-300">Cargando…</p>;
+  }
+  if (me.isError) {
+    return (
+      <p role="alert" className="mx-auto mt-10 max-w-md rounded-md border border-red-800 bg-red-950/60 px-4 py-3 text-sm font-medium text-red-200">
+        {me.error.message}
+      </p>
+    );
+  }
+  if (me.data === null) return <AuthScreen />;
+  return <AppContent user={me.data} />;
+}
+
+function AppContent({ user }: { user: AuthUser }) {
+  const logout = useLogout();
   const status = useStatus();
   const config = useConfig();
   const [selected, setSelected] = useState<TabId>('expenses');
@@ -70,6 +91,19 @@ export function App() {
       <header className="mb-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-bold tracking-tight text-slate-100">Seguidor de Gastos</h1>
+          <div className="flex items-center gap-2 text-sm text-slate-300">
+            <span>{user.email}</span>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={logout.isPending}
+              onClick={() => {
+                logout.mutate();
+              }}
+            >
+              Salir
+            </Button>
+          </div>
           <div role="group" aria-label="Sección principal" className="flex gap-2">
             {MAIN_SECTIONS.map((section) => (
               <Button

@@ -1,5 +1,6 @@
 // Hooks de React Query sobre el ApiClient. Cada mutación invalida las consultas afectadas.
 
+import { useEffect } from 'react';
 import {
   keepPreviousData,
   useMutation,
@@ -23,11 +24,13 @@ import type {
 
 import {
   apiClient,
+  onUnauthorized,
+  type AuthUser,
   type ConfigResponse,
   type PeriodQuery,
   type StatusResponse,
 } from './api-client.js';
-import type { ApiError } from './api-error.js';
+import { isApiError, type ApiError } from './api-error.js';
 
 export const queryKeys = {
   expenses: ['expenses'] as const,
@@ -39,6 +42,7 @@ export const queryKeys = {
   budgets: ['budgets'] as const,
   budgetList: ['budgets', 'list'] as const,
   budgetAlerts: (period: PeriodQuery) => ['budgets', 'alerts', period] as const,
+  me: ['me'] as const,
   status: ['status'] as const,
   config: ['config'] as const,
 };
@@ -118,6 +122,75 @@ export function useBudgetAlerts(
 
 export function useStatus(): UseQueryResult<StatusResponse, ApiError> {
   return useQuery({ queryKey: queryKeys.status, queryFn: () => apiClient.getStatus() });
+}
+
+/**
+ * Usuario de la sesión actual; `null` si no hay sesión (401). Mientras no se sabe, `isPending`.
+ * Los datos de la API se descartan al cambiar de usuario, ver `useLogin`, `useRegister` y `useLogout`.
+ */
+export function useMe(): UseQueryResult<AuthUser | null, ApiError> {
+  return useQuery({
+    queryKey: queryKeys.me,
+    queryFn: async () => {
+      try {
+        return await apiClient.getMe();
+      } catch (error) {
+        if (isApiError(error) && error.status === 401) return null;
+        throw error;
+      }
+    },
+    staleTime: Infinity,
+  });
+}
+
+/** Si cualquier petición recibe 401 (sesión caducada), vuelve a la pantalla de acceso. */
+export function useSessionExpiry(): void {
+  const qc = useQueryClient();
+  useEffect(
+    () =>
+      onUnauthorized(() => {
+        replaceSession(qc, null);
+      }),
+    [qc],
+  );
+}
+
+/** Deja la caché con solo el usuario indicado: nada del usuario anterior sobrevive. */
+function replaceSession(qc: QueryClient, user: AuthUser | null): void {
+  // Se conserva la consulta `me` (tiene un observador activo) y se descarta todo lo demás.
+  qc.removeQueries({ predicate: (query) => query.queryKey[0] !== queryKeys.me[0] });
+  qc.setQueryData(queryKeys.me, user);
+}
+
+export function useLogin(): UseMutationResult<AuthUser, ApiError, { email: string; password: string }> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ email, password }) => apiClient.login(email, password),
+    onSuccess: (user) => {
+      replaceSession(qc, user);
+    },
+  });
+}
+
+export function useRegister(): UseMutationResult<AuthUser, ApiError, { email: string; password: string }> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ email, password }) => apiClient.register(email, password),
+    onSuccess: (user) => {
+      replaceSession(qc, user);
+    },
+  });
+}
+
+export function useLogout(): UseMutationResult<void, ApiError, void> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiClient.logout(),
+    // Aunque el servidor falle, la sesión local se descarta para no dejar datos a la vista.
+    onSettled: () => {
+      replaceSession(qc, null);
+    },
+  });
 }
 
 export function useConfig(): UseQueryResult<ConfigResponse, ApiError> {

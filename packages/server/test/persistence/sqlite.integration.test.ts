@@ -5,8 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErrorCode } from '@expense-tracker/shared';
+import { SqliteAuthRepository } from '../../src/auth/auth-repository.js';
 import { PersistenceError } from '../../src/domain/ports.js';
-import { SEED_CATEGORY_NAME, bootstrapDatabase } from '../../src/persistence/bootstrap.js';
+import { bootstrapDatabase } from '../../src/persistence/bootstrap.js';
 import type { SqliteDatabase } from '../../src/persistence/connection.js';
 import {
   SqliteBudgetRepository,
@@ -25,11 +26,16 @@ function boot(file = dbPath) {
   return result;
 }
 
-function repos(db: SqliteDatabase) {
+/** Repositorios de un usuario (se crea si aún no existe). */
+function repos(db: SqliteDatabase, userId = 'u1') {
+  const auth = new SqliteAuthRepository(db);
+  if (!auth.findUserById(userId)) {
+    auth.insertUser({ id: userId, email: `${userId}@example.com`, passwordHash: 'x', createdAt: 't' });
+  }
   return {
-    expenses: new SqliteExpenseRepository(db),
-    categories: new SqliteCategoryRepository(db),
-    budgets: new SqliteBudgetRepository(db),
+    expenses: new SqliteExpenseRepository(db, userId),
+    categories: new SqliteCategoryRepository(db, userId),
+    budgets: new SqliteBudgetRepository(db, userId),
     tx: new SqliteTransactionRunner(db),
   };
 }
@@ -47,12 +53,13 @@ afterEach(() => {
 });
 
 describe('arranque', () => {
-  it('primer arranque: crea el directorio, colecciones vacías y la categoría General', () => {
+  it('primer arranque: crea el directorio y deja todo vacío (General se siembra al registrar)', () => {
     const { db, dataLoadError } = boot();
     expect(dataLoadError).toBeUndefined();
     expect(fs.existsSync(dbPath)).toBe(true);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM users').get()).toEqual({ n: 0 });
     const r = repos(db);
-    expect(r.categories.list()).toEqual([{ id: expect.any(String), name: SEED_CATEGORY_NAME, isSeed: true }]);
+    expect(r.categories.list()).toEqual([]);
     expect(r.expenses.query({})).toEqual([]);
     expect(r.budgets.list()).toEqual([]);
   });
@@ -76,7 +83,7 @@ describe('arranque', () => {
     expect(r2.categories.findById('c1')).toEqual(cat);
     expect(r2.expenses.findById('e1')).toEqual(exp);
     expect(r2.budgets.findById('b1')).toEqual(bud);
-    expect(r2.categories.list().filter((c) => c.isSeed)).toHaveLength(1);
+    expect(r2.categories.list()).toEqual([cat]);
   });
 
   it.each([
@@ -99,7 +106,7 @@ describe('arranque', () => {
     expect(dataLoadError?.code).toBe(ErrorCode.DATA_LOAD_FAILED);
     expect(corruptBackupPath).toMatch(/expenses\.db\.corrupt-/);
     expect(fs.existsSync(corruptBackupPath!)).toBe(true);
-    expect(repos(db).categories.list().map((c) => c.name)).toEqual([SEED_CATEGORY_NAME]);
+    expect(repos(db).categories.list()).toEqual([]);
   });
 });
 
@@ -120,7 +127,7 @@ describe('restricciones del esquema', () => {
     expect(() => r.budgets.insert({ ...budget, limit: 0 })).toThrow(PersistenceError);
   });
 
-  it('UNIQUE (name_lower) de categorías', () => {
+  it('UNIQUE (user_id, name_lower) de categorías', () => {
     const r = seeded();
     expect(() => r.categories.insert({ id: 'c2', name: 'OCIO', isSeed: false })).toThrow(PersistenceError);
   });
@@ -184,7 +191,7 @@ describe('rendimiento', () => {
     const elapsed = performance.now() - start;
 
     expect(expenses).toHaveLength(10_000);
-    expect(categories).toHaveLength(101);
+    expect(categories).toHaveLength(100);
     expect(budgets).toHaveLength(100);
     expect(elapsed).toBeLessThan(3000);
   });

@@ -9,8 +9,8 @@
 //
 // Cada campo con un tipo incorrecto se reporta con su propio código *_NOT_TEXT (o
 // PERIOD_TYPE_INVALID) y su `field` (ver FIELD_TYPE_ERROR).
-// Un cuerpo ausente o con JSON malformado se trata como `{}` y produce los errores de todos
-// los campos obligatorios.
+// Un cuerpo ausente se trata como `{}` y produce los errores de todos los campos obligatorios;
+// el JSON malformado se rechaza antes con INVALID_JSON (ver `createApp`).
 
 import {
   ErrorCode,
@@ -307,4 +307,21 @@ export function parsePeriodQuery(query: unknown): Result<SummaryPeriodRequest> {
   const referenceDate = optionalQueryString(q, 'referenceDate', errors);
   if (errors.length > 0) return fail(...errors);
   return ok(referenceDate === undefined ? { type: periodType } : { type: periodType, referenceDate });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Cuentas
+// ---------------------------------------------------------------------------------------------
+
+/** Cuerpo de registro/login: `email` y `password` deben ser texto. */
+export function parseCredentialsBody(body: unknown): Result<{ email: string; password: string }> {
+  const record = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>;
+  const { email, password } = record;
+  if (typeof email !== 'string' || typeof password !== 'string') {
+    return fail(
+      ...(typeof email !== 'string' ? [domainError(ErrorCode.CREDENTIALS_NOT_TEXT, 'email')] : []),
+      ...(typeof password !== 'string' ? [domainError(ErrorCode.CREDENTIALS_NOT_TEXT, 'password')] : []),
+    );
+  }
+  return ok({ email, password });
 }

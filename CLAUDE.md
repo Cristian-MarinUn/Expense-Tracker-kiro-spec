@@ -32,3 +32,11 @@ Plan: 1) vitest 5, CI y pruebas de shared y del dominio puro; 2) pruebas de serv
 - Las pruebas que fijan ese comportamiento actual están en `server/test/http/expenses.api.test.ts` y habrá que actualizarlas.
 - La sección Ingresos es solo un marcador en `client/src/App.tsx`.
 - Falta recarga automática del servidor en desarrollo (`npm run dev` del server compila una vez) y un archivo de licencia.
+
+## Cuentas y sesiones (rama `mejoras/paso-5-auth-usuarios`, sin commitear)
+- Esquema v2: tablas `users` y `sessions`; `user_id` en categorías, gastos y presupuestos. Los repositorios SQLite se construyen por usuario (`new SqliteExpenseRepository(db, userId)`) y `createApp` recibe `forUser(userId)` en vez de servicios únicos; la puerta de sesión (`http/app.ts`) deja los servicios del usuario en `res.locals`.
+- Contraseñas con scrypt (`server/src/auth/password.ts`); sesión en la cookie `sid` (HttpOnly, SameSite=Lax, Secure con `COOKIE_SECURE=true`); en la BD solo el SHA-256 del token. Sesiones de 14 días.
+- Migración v1→v2: copia previa `<db>.pre-migracion-v1` y **los datos antiguos se descartan** (decisión del usuario): las tablas quedan vacías y cada persona nueva empieza con su categoría General. Para recuperar datos antiguos hay que abrir esa copia a mano.
+- Variables: `HOST` (por defecto 127.0.0.1), `COOKIE_SECURE`, `TRUST_PROXY` (además de `PORT`, `DB_PATH`, `TZ`, `BUDGETS_ENABLED`).
+- Pruebas HTTP: `createTestApp()` es asíncrono; `t.app` inyecta la cookie del usuario de prueba y `t.rawApp` no.
+- Pendiente: copia de seguridad diaria, servir el cliente desde Express, HTTPS (proxy inverso), recuperación de contraseña.

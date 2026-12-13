@@ -1,4 +1,5 @@
-// Implementación SQLite de ExpenseRepository. Todas las consultas son parametrizadas.
+// Implementación SQLite de ExpenseRepository. Todas las consultas son parametrizadas y están
+// limitadas al usuario con el que se construye el repositorio.
 
 import type { Expense, ExpenseFilter, Period } from '@expense-tracker/shared';
 import type { ExpenseRepository } from '../../domain/ports.js';
@@ -39,16 +40,19 @@ function toParams(e: Expense) {
 }
 
 export class SqliteExpenseRepository implements ExpenseRepository {
-  constructor(private readonly db: SqliteDatabase) {}
+  constructor(
+    private readonly db: SqliteDatabase,
+    private readonly userId: string,
+  ) {}
 
   insert(e: Expense): void {
     wrapSqlite('insert expense', () => {
       this.db
         .prepare(
-          `INSERT INTO expenses (${COLUMNS})
-           VALUES (@id, @amount_cents, @category_id, @date, @description, @created_at)`,
+          `INSERT INTO expenses (${COLUMNS}, user_id)
+           VALUES (@id, @amount_cents, @category_id, @date, @description, @created_at, @user_id)`,
         )
-        .run(toParams(e));
+        .run({ ...toParams(e), user_id: this.userId });
     });
   }
 
@@ -59,16 +63,16 @@ export class SqliteExpenseRepository implements ExpenseRepository {
           `UPDATE expenses
               SET id = @id, amount_cents = @amount_cents, category_id = @category_id,
                   date = @date, description = @description, created_at = @created_at
-            WHERE id = @target_id`,
+            WHERE id = @target_id AND user_id = @user_id`,
         )
-        .run({ ...toParams(e), target_id: id });
+        .run({ ...toParams(e), target_id: id, user_id: this.userId });
       return info.changes > 0;
     });
   }
 
   deleteById(id: string): boolean {
     return wrapSqlite('delete expense', () => {
-      const info = this.db.prepare('DELETE FROM expenses WHERE id = ?').run(id);
+      const info = this.db.prepare('DELETE FROM expenses WHERE id = ? AND user_id = ?').run(id, this.userId);
       return info.changes > 0;
     });
   }
@@ -76,8 +80,8 @@ export class SqliteExpenseRepository implements ExpenseRepository {
   findById(id: string): Expense | null {
     return wrapSqlite('find expense', () => {
       const row = this.db
-        .prepare(`SELECT ${COLUMNS} FROM expenses WHERE id = ?`)
-        .get(id) as ExpenseRow | undefined;
+        .prepare(`SELECT ${COLUMNS} FROM expenses WHERE id = ? AND user_id = ?`)
+        .get(id, this.userId) as ExpenseRow | undefined;
       return row ? toExpense(row) : null;
     });
   }
@@ -85,8 +89,8 @@ export class SqliteExpenseRepository implements ExpenseRepository {
   /** Filtra por categoría y rango de fechas en SQL; la búsqueda de texto la aplica el dominio. */
   query(filter: ExpenseFilter): Expense[] {
     return wrapSqlite('query expenses', () => {
-      const conditions: string[] = [];
-      const params: Record<string, string> = {};
+      const conditions: string[] = ['user_id = @userId'];
+      const params: Record<string, string> = { userId: this.userId };
       if (filter.categoryId !== undefined) {
         conditions.push('category_id = @categoryId');
         params.categoryId = filter.categoryId;
@@ -99,7 +103,7 @@ export class SqliteExpenseRepository implements ExpenseRepository {
         conditions.push('date <= @dateTo');
         params.dateTo = filter.dateTo;
       }
-      const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+      const where = `WHERE ${conditions.join(' AND ')}`;
       const rows = this.db
         .prepare(
           `SELECT ${COLUMNS} FROM expenses ${where}
@@ -116,10 +120,10 @@ export class SqliteExpenseRepository implements ExpenseRepository {
         .prepare(
           `SELECT category_id, SUM(amount_cents) AS total
              FROM expenses
-            WHERE date >= ? AND date <= ?
+            WHERE user_id = ? AND date >= ? AND date <= ?
             GROUP BY category_id`,
         )
-        .all(period.start, period.end) as { category_id: string; total: number }[];
+        .all(this.userId, period.start, period.end) as { category_id: string; total: number }[];
       return new Map(rows.map((r) => [r.category_id, r.total]));
     });
   }
@@ -127,8 +131,8 @@ export class SqliteExpenseRepository implements ExpenseRepository {
   countByCategory(categoryId: string): number {
     return wrapSqlite('count expenses by category', () => {
       const row = this.db
-        .prepare('SELECT COUNT(*) AS n FROM expenses WHERE category_id = ?')
-        .get(categoryId) as { n: number };
+        .prepare('SELECT COUNT(*) AS n FROM expenses WHERE category_id = ? AND user_id = ?')
+        .get(categoryId, this.userId) as { n: number };
       return row.n;
     });
   }

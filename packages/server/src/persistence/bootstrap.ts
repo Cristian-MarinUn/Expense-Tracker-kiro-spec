@@ -1,22 +1,26 @@
 // Secuencia de arranque del Data_Store (design.md, "Persistencia y arranque").
 //
-// - Archivo inexistente (o vacío) → crear esquema + sembrar la Category `General`
-//   en una única transacción (Req 4.7, 8.2).
+// - Archivo inexistente (o vacío) → crear el esquema vacío (la Category `General` se siembra
+//   al registrar a cada usuario; Req 4.7, 8.2).
 // - Archivo existente → `PRAGMA quick_check`, `user_version` reconocido y tablas
-//   esperadas; aplicar migraciones pendientes en orden (Req 8.1).
+//   esperadas; copia de seguridad y migraciones pendientes en orden (Req 8.1).
 // - Archivo corrupto o cualquier excepción → cerrar la conexión, renombrar el archivo
-//   (y sus ficheros `-wal`) a `<archivo>.corrupt-TIMESTAMP`, crear una BD nueva con la
-//   semilla y devolver `dataLoadError = DATA_LOAD_FAILED` (Req 8.5).
+//   (y sus ficheros `-wal`) a `<archivo>.corrupt-TIMESTAMP`, crear una BD nueva
+//   y devolver `dataLoadError = DATA_LOAD_FAILED` (Req 8.5).
 
-import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ErrorCode, domainError, type DomainError } from '@expense-tracker/shared';
 import { openDatabase, type SqliteDatabase } from './connection.js';
-import { EXPECTED_TABLES, SCHEMA_VERSION, applySchema, readSchemaVersion } from './schema.js';
-import { SqliteCategoryRepository } from './sqlite/SqliteCategoryRepository.js';
+import {
+  EXPECTED_TABLES,
+  SCHEMA_VERSION,
+  applySchema,
+  migrateV1ToV2,
+  readSchemaVersion,
+} from './schema.js';
 
-/** Nombre de la Category predefinida sembrada en el primer arranque. */
+/** Nombre de la Category predefinida que recibe cada usuario al registrarse. */
 export const SEED_CATEGORY_NAME = 'General';
 
 /**
@@ -27,9 +31,11 @@ export type Migration = (db: SqliteDatabase) => void;
 
 /**
  * Migraciones indexadas por la versión de destino (2..SCHEMA_VERSION).
- * La versión 1 es el esquema base creado por `applySchema`, así que no hay ninguna aún.
+ * Las BD nuevas se crean ya en la versión actual con `applySchema`.
  */
-export const MIGRATIONS: Readonly<Record<number, Migration>> = Object.freeze({});
+export const MIGRATIONS: Readonly<Record<number, Migration>> = Object.freeze({
+  2: migrateV1ToV2,
+});
 
 export interface BootstrapOptions {
   /** Instante usado para el sufijo del archivo corrupto. Por defecto `new Date()`. */
@@ -70,6 +76,7 @@ export function bootstrapDatabase(
   try {
     db = openDatabase(filename);
     verifyIntegrity(db, targetVersion);
+    backupBeforeMigration(db, filename, targetVersion);
     runMigrations(db, migrations, targetVersion);
     return { db };
   } catch (err) {
@@ -97,7 +104,7 @@ function fileHasContent(filename: string): boolean {
   }
 }
 
-/** Crea el esquema y siembra la Category predefinida en la misma transacción. */
+/** Crea el esquema vacío. La Category predefinida se siembra al registrar cada usuario. */
 function createFreshDatabase(filename: string): SqliteDatabase {
   if (filename !== MEMORY) {
     fs.mkdirSync(path.dirname(path.resolve(filename)), { recursive: true });
@@ -106,21 +113,23 @@ function createFreshDatabase(filename: string): SqliteDatabase {
   }
   const db = openDatabase(filename);
   try {
-    // applySchema abre su propia transacción; anidada en esta, better-sqlite3 la
-    // convierte en un savepoint, de modo que esquema y semilla se confirman juntos.
-    db.transaction(() => {
-      applySchema(db);
-      new SqliteCategoryRepository(db).insert({
-        id: randomUUID(),
-        name: SEED_CATEGORY_NAME,
-        isSeed: true,
-      });
-    })();
+    applySchema(db);
   } catch (err) {
     db.close();
     throw err;
   }
   return db;
+}
+
+/**
+ * Si hay migraciones pendientes, copia el archivo a `<archivo>.pre-migracion-vN` (N = versión
+ * actual) antes de tocar nada, para poder recuperar los datos si algo sale mal.
+ */
+function backupBeforeMigration(db: SqliteDatabase, filename: string, targetVersion: number): void {
+  const current = readSchemaVersion(db);
+  if (current >= targetVersion || filename === MEMORY) return;
+  db.pragma('wal_checkpoint(TRUNCATE)');
+  fs.copyFileSync(filename, `${filename}.pre-migracion-v${current}`);
 }
 
 /** Lanza si la BD no supera quick_check, tiene una versión desconocida o le faltan tablas. */
@@ -137,7 +146,9 @@ function verifyIntegrity(db: SqliteDatabase, targetVersion: number): void {
     .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
     .all() as { name: string }[];
   const present = new Set(rows.map((r) => r.name));
-  const missing = EXPECTED_TABLES.filter((t) => !present.has(t));
+  // Las tablas de cuentas llegan con la versión 2; una BD v1 aún no las tiene.
+  const expected = version < 2 ? EXPECTED_TABLES.filter((t) => t !== 'users' && t !== 'sessions') : EXPECTED_TABLES;
+  const missing = expected.filter((t) => !present.has(t));
   if (missing.length > 0) throw new Error(`Faltan tablas: ${missing.join(', ')}`);
 }
 

@@ -6,9 +6,9 @@ import { ErrorCode } from '@expense-tracker/shared';
 import { TODAY } from '../helpers/services.js';
 import { createTestApp } from '../helpers/app.js';
 
-let t: ReturnType<typeof createTestApp>;
-beforeEach(() => {
-  t = createTestApp();
+let t: Awaited<ReturnType<typeof createTestApp>>;
+beforeEach(async () => {
+  t = await createTestApp();
 });
 afterEach(() => t.close());
 
@@ -77,11 +77,18 @@ describe('POST /api/expenses', () => {
     expect(codes(res.body)).toEqual([ErrorCode.CATEGORY_ID_NOT_TEXT, ErrorCode.DATE_NOT_TEXT]);
   });
 
-  // Comportamiento actual, documentado: el JSON malformado se trata como cuerpo vacío.
-  it('JSON malformado → 400 con los errores de todos los campos obligatorios', async () => {
+  it('JSON malformado → 400 INVALID_JSON', async () => {
     const res = await request(t.app).post('/api/expenses').set('Content-Type', 'application/json').send('{"amount": ');
     expect(res.status).toBe(400);
-    expect(codes(res.body)).toEqual([ErrorCode.AMOUNT_NOT_TEXT, ErrorCode.CATEGORY_ID_NOT_TEXT, ErrorCode.DATE_NOT_TEXT]);
+    expect(codes(res.body)).toEqual([ErrorCode.INVALID_JSON]);
+  });
+
+  it('cuerpo mayor de 100 kB → 413 PAYLOAD_TOO_LARGE', async () => {
+    const res = await request(t.app)
+      .post('/api/expenses')
+      .send({ amount: '1', categoryId: t.seedId, date: TODAY, description: 'x'.repeat(200_000) });
+    expect(res.status).toBe(413);
+    expect(codes(res.body)).toEqual([ErrorCode.PAYLOAD_TOO_LARGE]);
   });
 });
 

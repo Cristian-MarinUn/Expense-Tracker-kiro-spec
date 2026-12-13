@@ -15,6 +15,7 @@ function setup({ dataLoadError = false, budgetsEnabled = true } = {}) {
           : null,
       },
     }),
+    'GET /api/me': () => ({ status: 200, body: { id: 'u-1', email: 'ana@example.com' } }),
     'GET /api/config': () => ({ status: 200, body: { budgetsEnabled } }),
     'GET /api/categories': () => ({ status: 200, body: [SEED] }),
     'GET /api/expenses': () => ({ status: 200, body: [] }),
@@ -62,7 +63,7 @@ describe('App', () => {
 
   it('la sección Ingresos muestra un aviso de próximamente', async () => {
     setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Ingresos' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ingresos' }));
     expect(screen.getByText('La sección de ingresos estará disponible próximamente.')).toBeTruthy();
     expect(screen.queryByRole('tablist')).toBeNull();
   });

@@ -47,3 +47,17 @@ describe('ExpenseService', () => {
     expect(r.ok && r.value.map((e) => e.date)).toEqual(['2025-03-01', '2025-01-01']);
   });
 });
+
+describe('validateDraft', () => {
+  const codes = (draft: Parameters<ReturnType<typeof createServices>['expenses']['validateDraft']>[0]) =>
+    createServices().expenses.validateDraft(draft).map((e) => e.code);
+
+  it('solo reporta errores de los campos presentes', () => {
+    expect(codes({})).toEqual([]);
+    expect(codes({ amount: '-1' })).toEqual([ErrorCode.AMOUNT_NOT_POSITIVE]);
+    expect(codes({ date: '2099-01-01' })).toEqual([ErrorCode.DATE_IN_FUTURE]);
+    expect(codes({ categoryId: 'nope' })).toEqual([ErrorCode.CATEGORY_NOT_FOUND]);
+    expect(codes({ description: 'x'.repeat(501) })).toEqual([ErrorCode.DESCRIPTION_TOO_LONG]);
+    expect(codes({ amount: '5', date: TODAY, categoryId: SEED.id })).toEqual([]);
+  });
+});

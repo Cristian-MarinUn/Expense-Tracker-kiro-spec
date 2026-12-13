@@ -69,12 +69,43 @@ describe('POST /api/expenses', () => {
     ]);
   });
 
-  // Comportamiento actual, documentado: la comprobación de tipos corta antes de validar reglas,
-  // así que un monto negativo NO se reporta si falta otro campo obligatorio.
-  it('con campos ausentes solo se reportan los errores de tipo (el monto negativo no)', async () => {
+  it('un monto negativo se reporta junto con los campos ausentes (tipo + regla en una respuesta)', async () => {
     const res = await request(t.app).post('/api/expenses').send({ amount: '-5' });
     expect(res.status).toBe(400);
-    expect(codes(res.body)).toEqual([ErrorCode.CATEGORY_ID_NOT_TEXT, ErrorCode.DATE_NOT_TEXT]);
+    expect(codes(res.body)).toEqual([
+      ErrorCode.CATEGORY_ID_NOT_TEXT,
+      ErrorCode.DATE_NOT_TEXT,
+      ErrorCode.AMOUNT_NOT_POSITIVE,
+    ]);
+    expect(res.body.errors.at(-1).field).toBe('amount');
+  });
+
+  it('acumula errores de tipo y de reglas de campos distintos', async () => {
+    const res = await request(t.app)
+      .post('/api/expenses')
+      .send({ amount: 12, categoryId: 'nope', date: '2099-01-01', description: 'x'.repeat(501) });
+    expect(res.status).toBe(400);
+    expect(codes(res.body)).toEqual([
+      ErrorCode.AMOUNT_NOT_TEXT,
+      ErrorCode.DATE_IN_FUTURE,
+      ErrorCode.DESCRIPTION_TOO_LONG,
+      ErrorCode.CATEGORY_NOT_FOUND,
+    ]);
+  });
+
+  it('una descripción que no es texto no oculta los demás errores', async () => {
+    const res = await request(t.app).post('/api/expenses').send({ amount: '0', categoryId: t.seedId, date: 'ayer', description: 5 });
+    expect(codes(res.body)).toEqual([ErrorCode.DESCRIPTION_NOT_TEXT, ErrorCode.AMOUNT_NOT_POSITIVE, ErrorCode.INVALID_DATE]);
+  });
+
+  it('un cuerpo vacío sigue dando solo los errores de tipo de los obligatorios', async () => {
+    const res = await request(t.app).post('/api/expenses').send({});
+    expect(codes(res.body)).toEqual([ErrorCode.AMOUNT_NOT_TEXT, ErrorCode.CATEGORY_ID_NOT_TEXT, ErrorCode.DATE_NOT_TEXT]);
+  });
+
+  it('los campos ausentes no inventan errores de regla (categoría y fecha válidas, falta el monto)', async () => {
+    const res = await request(t.app).post('/api/expenses').send({ categoryId: t.seedId, date: TODAY });
+    expect(codes(res.body)).toEqual([ErrorCode.AMOUNT_NOT_TEXT]);
   });
 
   it('JSON malformado → 400 INVALID_JSON', async () => {
@@ -105,6 +136,14 @@ describe('PUT /api/expenses/:id', () => {
     const res = await request(t.app).put(`/api/expenses/${created.id}`).send({ ...valid(), amount: '0', date: 'x' });
     expect(res.status).toBe(400);
     expect(codes(res.body)).toEqual([ErrorCode.AMOUNT_NOT_POSITIVE, ErrorCode.INVALID_DATE]);
+    expect((await request(t.app).get(`/api/expenses/${created.id}`)).body).toEqual(created);
+  });
+
+  it('400 acumula errores de tipo y de regla y no modifica el gasto', async () => {
+    const created = (await request(t.app).post('/api/expenses').send(valid())).body;
+    const res = await request(t.app).put(`/api/expenses/${created.id}`).send({ amount: '-1', date: 7 });
+    expect(res.status).toBe(400);
+    expect(codes(res.body)).toEqual([ErrorCode.CATEGORY_ID_NOT_TEXT, ErrorCode.DATE_NOT_TEXT, ErrorCode.AMOUNT_NOT_POSITIVE]);
     expect((await request(t.app).get(`/api/expenses/${created.id}`)).body).toEqual(created);
   });
 

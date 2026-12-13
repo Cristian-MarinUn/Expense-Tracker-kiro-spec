@@ -170,6 +170,34 @@ export class ExpenseService {
     }
   }
 
+  /**
+   * Errores de reglas de los campos presentes en un cuerpo incompleto (los que faltan o tienen
+   * mal el tipo se reportan aparte, en el borde HTTP). Permite devolver en una sola respuesta los
+   * errores de tipo y de regla (monto negativo, fecha futura, descripción larga, categoría
+   * inexistente). Un fallo de lectura devuelve DATA_READ_FAILED.
+   */
+  validateDraft(draft: Partial<ExpenseInput>): DomainError[] {
+    // Los campos ausentes se rellenan con valores válidos para que solo afloren los presentes.
+    const filled: ExpenseInput = {
+      amount: draft.amount ?? '1',
+      categoryId: draft.categoryId ?? '',
+      date: draft.date ?? this.clock.today(),
+      ...(draft.description !== undefined ? { description: draft.description } : {}),
+    };
+    const validated = validateExpenseInput(filled, this.clock);
+    const errors: DomainError[] = validated.ok ? [] : [...validated.errors];
+    if (draft.categoryId !== undefined) {
+      try {
+        const categoryError = this.checkCategory(draft.categoryId);
+        if (categoryError) errors.push(categoryError);
+      } catch (error) {
+        const failed = readFailure<never>(error);
+        if (!failed.ok) errors.push(...failed.errors);
+      }
+    }
+    return errors;
+  }
+
   /** CATEGORY_NOT_FOUND si la Category no existe (Req 1.7). Se llama dentro de la transacción. */
   private checkCategory(categoryId: string): DomainError | null {
     return this.categories.findById(categoryId)

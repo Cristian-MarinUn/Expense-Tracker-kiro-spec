@@ -7,15 +7,27 @@
 //   GET    /api/expenses/:id   → 200 + ExpenseDto
 //
 // La validación de tipos se hace con los parsers de `dto.ts`; las reglas de negocio y los
-// errores de persistencia los devuelve `ExpenseService`. Los errores se envían con
+// errores de persistencia los devuelve `ExpenseService`. Si el cuerpo tiene errores de tipo, la
+// respuesta acumula además los errores de regla de los campos que sí llegaron bien. Los errores se envían con
 // `sendDomainErrors` (código HTTP de mayor prioridad del catálogo). Las excepciones no
 // previstas llegan al ErrorMapper (Express 5 propaga las excepciones de los handlers).
 
-import { Router } from 'express';
+import type { DomainError } from '@expense-tracker/shared';
+import { Router, type Response } from 'express';
 
 import { userServices, type RouterRegistration } from './app.js';
-import { expenseToDto, parseExpenseBody, parseExpenseFilterQuery } from './dto.js';
+import {
+  expenseToDto,
+  parseExpenseBody,
+  parseExpenseFilterQuery,
+  type ExpenseBodyResult,
+} from './dto.js';
 import { sendDomainErrors } from './error-mapper.js';
+
+/** Errores de tipo del cuerpo más los errores de reglas de los campos que sí llegaron bien. */
+function withRuleErrors(res: Response, failed: Extract<ExpenseBodyResult, { ok: false }>): DomainError[] {
+  return [...failed.errors, ...userServices(res).expenses.validateDraft(failed.draft)];
+}
 
 export const expensesRouter: RouterRegistration = {
   path: '/api/expenses',
@@ -49,7 +61,7 @@ export const expensesRouter: RouterRegistration = {
     router.post('/', (req, res) => {
       const input = parseExpenseBody(req.body);
       if (!input.ok) {
-        sendDomainErrors(res, input.errors);
+        sendDomainErrors(res, withRuleErrors(res, input));
         return;
       }
       const result = userServices(res).expenses.create(input.value);
@@ -66,7 +78,7 @@ export const expensesRouter: RouterRegistration = {
       if (!input.ok) {
         // Un gasto inexistente tiene prioridad (404) sobre los errores de tipos (400) (Req 2.3).
         const existing = userServices(res).expenses.get(id);
-        sendDomainErrors(res, existing.ok ? input.errors : existing.errors);
+        sendDomainErrors(res, existing.ok ? withRuleErrors(res, input) : existing.errors);
         return;
       }
       const result = userServices(res).expenses.update(id, input.value);

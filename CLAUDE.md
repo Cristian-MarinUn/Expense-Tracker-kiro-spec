@@ -27,9 +27,7 @@ Plan: 1) vitest 5, CI y pruebas de shared y del dominio puro; 2) pruebas de serv
 - En el paso 3 se corrigió un bug real: seis componentes del cliente mezclaban UTF-8 y Windows-1252 y la interfaz mostraba "Categor�a".
 
 ## Paso 4 (pendiente): mejoras de producto
-- JSON malformado: hoy se trata como `{}` y devuelve 400 con los errores de todos los campos obligatorios (`jsonBody` en `server/src/http/app.ts`). Se quiere un 400 "JSON inválido".
-- Un `amount` negativo no se reporta si falta otro campo: `parseExpenseBody` (`server/src/http/dto.ts`) devuelve solo los errores de tipo antes de validar las reglas. Decidir si acumular ambos.
-- Las pruebas que fijan ese comportamiento actual están en `server/test/http/expenses.api.test.ts` y habrá que actualizarlas.
+- Hecho: JSON malformado → 400 `INVALID_JSON`; un cuerpo de gasto con errores de tipo acumula también los errores de regla de los campos presentes (`parseExpenseBody` devuelve un `draft` y `ExpenseService.validateDraft` valida sus reglas).
 - La sección Ingresos es solo un marcador en `client/src/App.tsx`.
 - Falta recarga automática del servidor en desarrollo (`npm run dev` del server compila una vez) y un archivo de licencia.
 

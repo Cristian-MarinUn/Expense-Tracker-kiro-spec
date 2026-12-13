@@ -205,8 +205,17 @@ export function parseMoneyField(value: unknown, field: 'amount' | 'limit' = 'amo
 // Entrada: cuerpos
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * Resultado de `parseExpenseBody`. Si hay errores de tipo, además de ellos se devuelve el
+ * `draft` con los campos que sí llegaron con el tipo correcto, para que el router pueda validar
+ * sus reglas (monto, fecha, descripción, categoría) y acumular ambos tipos de error.
+ */
+export type ExpenseBodyResult =
+  | { ok: true; value: ExpenseInput }
+  | { ok: false; errors: DomainError[]; draft: Partial<ExpenseInput> };
+
 /** Cuerpo de POST/PUT /api/expenses. `description` ausente o `null` equivale a sin descripción. */
-export function parseExpenseBody(body: unknown): Result<ExpenseInput> {
+export function parseExpenseBody(body: unknown): ExpenseBodyResult {
   const b = asRecord(body);
   const errors: DomainError[] = [];
 
@@ -218,10 +227,17 @@ export function parseExpenseBody(body: unknown): Result<ExpenseInput> {
   if (typeof b.description === 'string') description = b.description;
   else if (b.description !== undefined && b.description !== null) errors.push(typeError('description'));
 
-  if (errors.length > 0) return fail(...errors);
+  if (errors.length > 0) {
+    const draft: Partial<ExpenseInput> = {};
+    if (typeof b.amount === 'string') draft.amount = amount;
+    if (typeof b.categoryId === 'string') draft.categoryId = categoryId;
+    if (typeof b.date === 'string') draft.date = date;
+    if (description !== undefined) draft.description = description;
+    return { ok: false, errors, draft };
+  }
   const input: ExpenseInput = { amount, categoryId, date };
   if (description !== undefined) input.description = description;
-  return ok(input);
+  return { ok: true, value: input };
 }
 
 /** Cuerpo de POST/PUT /api/categories: `{ name }`. */

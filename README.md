@@ -130,3 +130,16 @@ La aplicación escucha por defecto en `127.0.0.1` y sirve también el cliente co
 3. Ejecuta `caddy run --config deploy/Caddyfile` (con tu dominio en el archivo).
 
 No actives `TRUST_PROXY` si la aplicación es accesible directamente sin proxy: cualquiera podría falsear su IP. Las copias de `BACKUP_DIR` están en el mismo disco que la base; llévalas también a otro sitio.
+
+## Arranque seguro de la base y copias de seguridad
+
+- **Archivo ilegible o dañado** (no es SQLite o falla `quick_check`): se mueve a `<DB_PATH>.corrupt-<fecha>` y el servidor arranca con una base vacía, avisando en la interfaz.
+- **Cualquier otro fallo** (versión de esquema desconocida o posterior, tablas que faltan, error al copiar antes de migrar, migración que falla, base bloqueada): el servidor **no arranca** y muestra el motivo. El archivo no se mueve ni se borra. Si hay una migración pendiente, antes se guarda `<DB_PATH>.pre-migracion-vN`.
+- **Copias diarias** (`BACKUP_DIR`): la copia se verifica con `quick_check` antes de sustituir a la del día; no sustituye a una copia del mismo día con más datos; no se hacen copias sin usuarios registrados ni en un arranque con `dataLoadError`.
+
+Para **restaurar** una copia:
+
+1. Para el servidor.
+2. Mueve a un lado `data/expenses.db` y borra `data/expenses.db-wal` y `data/expenses.db-shm` (o los de tu `DB_PATH`).
+3. Copia `data/backups/expenses-AAAA-MM-DD.db` a `DB_PATH`.
+4. Arranca el servidor y comprueba que puedes iniciar sesión y ves tus datos.

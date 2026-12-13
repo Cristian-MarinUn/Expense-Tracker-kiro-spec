@@ -63,6 +63,38 @@ describe('createBackup', () => {
     expect(names().filter((n) => n.endsWith('.db'))).toHaveLength(1);
   });
 
+  it('no sobrescribe la copia del día con una más pequeña', async () => {
+    const db = newDb();
+    for (let i = 0; i < 200; i++) {
+      db.prepare('INSERT INTO users VALUES (?, ?, ?, ?)').run(`m${i}`, `m${i}@example.com`, 'x'.repeat(200), 't');
+    }
+    const file = await createBackup(db, backupDir, at('2026-12-13'));
+    db.prepare("DELETE FROM users WHERE id LIKE 'm%'").run();
+    await createBackup(db, backupDir, at('2026-12-13'));
+    const copy = new Database(file, { readonly: true });
+    expect(copy.prepare('SELECT COUNT(*) AS n FROM users').get()).toEqual({ n: 201 });
+    copy.close();
+    expect(names().filter((n) => n.endsWith('.tmp'))).toEqual([]);
+  });
+
+  it('restaurar: una copia sirve como BD y conserva los datos', async () => {
+    const db = newDb();
+    db.prepare("INSERT INTO users VALUES ('u2', 'b@example.com', 'x', 't')").run();
+    const file = await createBackup(db, backupDir, at('2026-12-13'));
+    db.close();
+    // Procedimiento del README: parar, copiar la copia a DB_PATH y borrar -wal/-shm.
+    fs.rmSync(dbFile, { force: true });
+    for (const suffix of ['-wal', '-shm']) fs.rmSync(dbFile + suffix, { force: true });
+    fs.copyFileSync(file, dbFile);
+    const restored = bootstrapDatabase(dbFile);
+    open.push(restored.db);
+    expect(restored.dataLoadError).toBeUndefined();
+    expect(restored.db.prepare('SELECT email FROM users ORDER BY id').all()).toEqual([
+      { email: 'a@example.com' },
+      { email: 'b@example.com' },
+    ]);
+  });
+
   it('si falla no deja archivos temporales', async () => {
     const db = newDb();
     db.close();
@@ -164,7 +196,29 @@ describe('configuración y arranque', () => {
     }
   });
 
+  it('sin usuarios registrados no hay nada que copiar', async () => {
+    const db = bootstrapDatabase(dbFile).db;
+    open.push(db);
+    const scheduler = startBackupScheduler({ db, dir: backupDir, keep: 3, now: () => at('2026-12-13') });
+    await scheduler.stop();
+    expect(fs.existsSync(backupDir)).toBe(false);
+  });
+
+  it('con dataLoadError el servidor no hace copias ni toca las anteriores', async () => {
+    fs.mkdirSync(backupDir, { recursive: true });
+    const good = path.join(backupDir, backupFileName(new Date()));
+    fs.writeFileSync(good, 'copia buena');
+    fs.writeFileSync(dbFile, Buffer.from(Array.from({ length: 4096 }, (_, i) => (i * 37) % 256)));
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const running = await startServer({ dbPath: dbFile, backupDir, port: 0 });
+    await running.close();
+    spy.mockRestore();
+    expect(fs.readFileSync(good, 'utf8')).toBe('copia buena');
+    expect(names()).toEqual([backupFileName(new Date())]);
+  });
+
   it('el servidor hace una copia al arrancar y cierra limpiamente', async () => {
+    newDb().close();
     const running = await startServer({ dbPath: dbFile, backupDir, port: 0 });
     await running.close();
     expect(names()).toEqual([backupFileName(new Date())]);

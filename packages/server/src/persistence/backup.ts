@@ -1,13 +1,18 @@
 // Copias de seguridad de la BD SQLite con `db.backup()` (consistente aunque haya escrituras).
 //
 // - Una copia al arrancar y otra cada 24 h en `dir`, con nombre `expenses-YYYY-MM-DD.db`
-//   (una segunda copia del mismo día sustituye a la anterior).
-// - Se escribe en un archivo temporal y se renombra al final, para no dejar copias a medias.
+//   (una segunda copia del mismo día sustituye a la anterior solo si no tiene menos datos).
+// - Se escribe en un archivo temporal, se comprueba (`quick_check`) y se renombra al final, para
+//   no dejar copias a medias ni pisar una copia buena con una peor.
+// - Sin usuarios registrados no hay nada que proteger: no se hace copia (una BD vacía no debe
+//   empujar fuera de la rotación a copias con datos).
 // - Solo se borran archivos que sigan ese patrón; se conservan los `keep` más recientes.
 // - Un fallo se registra pero no interrumpe el servidor; el temporizador no mantiene vivo el proceso.
 
 import fs from 'node:fs';
 import path from 'node:path';
+
+import Database from 'better-sqlite3';
 
 import type { SqliteDatabase } from './connection.js';
 
@@ -20,16 +25,57 @@ export function backupFileName(at: Date): string {
   return `expenses-${at.toISOString().slice(0, 10)}.db`;
 }
 
-/** Crea una copia en `dir` y devuelve su ruta. Crea el directorio si no existe. */
+/** true si hay al menos un usuario registrado (si no, no hay datos que copiar). */
+export function hasUserData(db: SqliteDatabase): boolean {
+  const row = db.prepare('SELECT EXISTS (SELECT 1 FROM users) AS present').get() as { present: number };
+  return row.present === 1;
+}
+
+/**
+ * Comprueba la copia con `quick_check` y devuelve sus páginas con datos (sin las libres: borrar
+ * filas no encoge el archivo, pero sí reduce estas páginas).
+ */
+function inspectBackupFile(file: string): number {
+  // Lectura y escritura: al cerrar la última conexión SQLite borra el -wal/-shm de una copia en WAL.
+  const copy = new Database(file, { fileMustExist: true });
+  try {
+    const check = copy.pragma('quick_check', { simple: true });
+    if (check !== 'ok') throw new Error(`la copia no supera quick_check: ${String(check)}`);
+    return Number(copy.pragma('page_count', { simple: true })) - Number(copy.pragma('freelist_count', { simple: true }));
+  } finally {
+    copy.close();
+  }
+}
+
+/** Páginas con datos de una copia anterior; -1 si no existe o no se puede abrir (se sustituye). */
+function usedPagesOrMissing(file: string): number {
+  if (!fs.existsSync(file)) return -1;
+  try {
+    return inspectBackupFile(file);
+  } catch {
+    return -1;
+  }
+}
+
+/**
+ * Crea una copia en `dir` y devuelve la ruta de la copia del día. Crea el directorio si no existe.
+ * Si ya había una copia válida del mismo día con más datos (páginas usadas), se conserva la anterior.
+ * Lanza (sin tocar las copias existentes) si la copia nueva no se escribe o no se verifica.
+ */
 export async function createBackup(db: SqliteDatabase, dir: string, at: Date = new Date()): Promise<string> {
   fs.mkdirSync(dir, { recursive: true });
   const target = path.join(dir, backupFileName(at));
   const temp = `${target}.tmp`;
   try {
     await db.backup(temp);
-    fs.renameSync(temp, target);
+    const fresh = inspectBackupFile(temp);
+    if (usedPagesOrMissing(target) > fresh) {
+      fs.rmSync(temp, { force: true });
+    } else {
+      fs.renameSync(temp, target);
+    }
   } catch (error) {
-    fs.rmSync(temp, { force: true });
+    for (const suffix of ['', '-wal', '-shm']) fs.rmSync(temp + suffix, { force: true });
     throw error;
   }
   return target;
@@ -77,6 +123,7 @@ export function startBackupScheduler(options: BackupSchedulerOptions): BackupSch
     if (stopped) return inFlight;
     inFlight = inFlight.then(async () => {
       try {
+        if (!hasUserData(options.db)) return;
         await createBackup(options.db, options.dir, now());
         rotateBackups(options.dir, options.keep);
       } catch (error) {

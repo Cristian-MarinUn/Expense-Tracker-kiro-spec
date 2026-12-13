@@ -72,9 +72,14 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
     { clientDir: config.clientDir },
   );
 
-  // Copia al arrancar y cada 24 h; las BD en memoria no se copian.
+  // Copia al arrancar y cada 24 h; las BD en memoria no se copian. Si los datos no pudieron
+  // cargarse (la BD actual es nueva y vacía), no se hacen copias: no deben pisar ni desplazar
+  // las copias buenas anteriores.
+  if (dataLoadError && config.dbPath !== ':memory:') {
+    console.error('[backup] Copias desactivadas en este arranque: los datos no pudieron cargarse.');
+  }
   const backups =
-    config.dbPath === ':memory:'
+    config.dbPath === ':memory:' || dataLoadError
       ? undefined
       : startBackupScheduler({ db, dir: config.backupDir, keep: config.backupKeep });
 

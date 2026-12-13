@@ -26,14 +26,23 @@ Monorepo npm workspaces: `packages/shared` (validación, dinero, periodos, error
 Plan: 1) vitest 5, CI y pruebas de shared y del dominio puro; 2) pruebas de servicios y API; 3) pruebas del frontend; 4) mejoras de producto.
 
 - Pasos 1, 2 y 3 hechos y con push, en ramas apiladas: `mejoras/paso-1-vitest-ci-pruebas-base`, `mejoras/paso-2-pruebas-servicios-api` y `mejoras/paso-3-pruebas-frontend` (contiene todo). PR a `main` aún sin abrir. 350 pruebas en verde; ninguna tarea pendiente en tasks.md; `npm audit` sin vulnerabilidades.
-- Rama actual `mejoras/paso-5-auth-usuarios` (rediseño oscuro, cuentas y sesiones, copias diarias, cliente servido por Express, ejemplo de HTTPS, errores de gasto acumulados, recarga en desarrollo y `vite build` en CI). Pruebas: ver `npm test`.
+- Rama actual `mejoras/paso-6-frontend-gastos` (rediseño visual de la pestaña Gastos, abajo). Paso 5 (`mejoras/paso-5-auth-usuarios`, ya en `main` por el PR 3): rediseño oscuro, cuentas y sesiones, copias diarias, cliente servido por Express, ejemplo de HTTPS, errores de gasto acumulados, recarga en desarrollo y `vite build` en CI). Pruebas: ver `npm test`.
 - En el paso 3 se corrigió un bug real: seis componentes del cliente mezclaban UTF-8 y Windows-1252 y la interfaz mostraba "Categor�a".
 
 ## Paso 4: mejoras de producto (en curso)
 - Hecho: JSON malformado → 400 `INVALID_JSON`; un cuerpo de gasto con errores de tipo acumula también los errores de regla de los campos presentes (`parseExpenseBody` devuelve un `draft` y `ExpenseService.validateDraft` valida sus reglas).
 - Pendiente: la sección Ingresos es solo un marcador en `client/src/App.tsx`. Licencia MIT (`LICENSE`, titular Cristian Camilo Marin Matute).
 
-## Cuentas y sesiones (rama `mejoras/paso-5-auth-usuarios`: subida a GitHub hasta `201e231` (licencia MIT), sin PR abierto; la segunda tanda de la auditoría —reset-password, límites, paginación— está solo en local)
+## Paso 6: rediseño visual de la pestaña Gastos (rama `mejoras/paso-6-frontend-gastos`, solo local)
+- Alcance: solo cliente y solo la pestaña Gastos; sin cambios de API, servidor ni BD. Ingresos sigue siendo un aviso «próximamente» (no hay lógica).
+- Dependencia nueva: `motion` (MIT; `motion/react`) para animaciones. Gráficos en SVG y CSS propios en `client/src/viz/` (`DonutChart`, `BarChart`, `AnimatedNumber`, `Reveal`, `formatCop`, `palette`); no se instaló Tailwind extra ni shadcn: los patrones de 21st.dev (tarjetas con entrada suave, cifras que cuentan, botones con micro-interacción) se adaptaron al CSS actual.
+- Accesibilidad y movimiento: `MotionConfig reducedMotion="user"` en `App.tsx`, regla `prefers-reduced-motion` en `styles.css`; los gráficos exponen texto (lista de barras con descripción, `role="img"` en el donut, cifra final en `sr-only`).
+- `ExpensesOverview` (sobre el listado): «Dinero restante» = suma de límites de los presupuestos vigentes menos lo gastado en cada uno dentro de su periodo (`useBudgetProgress`, `api/budget-progress.ts`), con donut gastado/disponible y barras por presupuesto. No existe ingreso, así que no hay «dinero restante» real: sin presupuestos vigentes (o con `BUDGETS_ENABLED=false`) muestra «Gastado este mes» con el reparto por categoría. Si falla el resumen no dibuja nada.
+- Formato COP: `formatCop` (`$ 416.000 cop`, coma para céntimos) en tarjetas y en la columna Monto del listado; los `aria-label` de Editar/Eliminar conservan el formato decimal `60000.00`.
+- Cabecera: título «Daily Expense Tracker» y selector Gastos | Ingresos con indicador animado (`layoutId`). Formulario de gasto: orden categoría, monto (símbolo `$`), fecha (icono de calendario); etiquetas y botón «Agregar gasto» sin cambios.
+- Pendiente: mostrar el formulario siempre visible como en el boceto (hoy se abre con «Nuevo gasto»), enlace «editar» del boceto, restilizar Resumen/Categorías/Presupuestos, Ingresos y Ahorro.
+
+## Cuentas y sesiones (rama `mejoras/paso-5-auth-usuarios`, fusionada en `main` con el PR 3; incluye la segunda tanda de la auditoría: reset-password, límites, paginación)
 - Esquema v2: tablas `users` y `sessions`; `user_id` en categorías, gastos y presupuestos. Los repositorios SQLite se construyen por usuario (`new SqliteExpenseRepository(db, userId)`) y `createApp` recibe `forUser(userId)` en vez de servicios únicos; la puerta de sesión (`http/app.ts`) deja los servicios del usuario en `res.locals`.
 - Contraseñas con scrypt (`server/src/auth/password.ts`); sesión en la cookie `sid` (HttpOnly, SameSite=Lax, Secure con `COOKIE_SECURE=true`); en la BD solo el SHA-256 del token. Sesiones de 14 días.
 - Migración v1→v2: copia previa `<db>.pre-migracion-v1` y **los datos antiguos se descartan** (decisión del usuario): las tablas quedan vacías y cada persona nueva empieza con su categoría General. Para recuperar datos antiguos hay que abrir esa copia a mano.
